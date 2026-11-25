@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 import { probeLocation, type ProbeCell } from "@/lib/tiles";
 import { SLR_STEPS, STORMS, cmToFt, slrLabel, stormInfo, type Units } from "@/lib/scenarios";
-import { hashOf, type Coords } from "@/state/store";
+import { hashOf } from "@/state/store";
 
 type Props = {
   lon: number;
   lat: number;
   units: Units;
-  coords: Coords;
   current: { slr: number; storm: number };
   onPick: (slr: number, storm: number) => void;
   onClose: () => void;
@@ -46,7 +45,7 @@ function summarize(cells: ProbeCell[], units: Units) {
   return parts.join("; ") + "." + note;
 }
 
-export function ProbeCard({ lon, lat, units, coords, current, onPick, onClose }: Props) {
+export function ProbeCard({ lon, lat, units, current, onPick, onClose }: Props) {
   const key = `${lon.toFixed(6)},${lat.toFixed(6)}`;
   const [state, setState] = useState<{ key: string; cells?: ProbeCell[]; error?: string }>({ key });
   const loading = state.key !== key || (!state.cells && !state.error);
@@ -71,15 +70,9 @@ export function ProbeCard({ lon, lat, units, coords, current, onPick, onClose }:
           <h3 id="probe-h" className="text-sm font-semibold">
             Flood outlook at this point
           </h3>
-          {coords === "hash" ? (
-            <p className="font-mono text-[11px] text-muted" title={`${lat.toFixed(5)}, ${lon.toFixed(5)}`}>
-              {hashOf(lat, lon)}
-            </p>
-          ) : (
-            <p className="font-mono text-[11px] text-muted">
-              {lat.toFixed(5)}, {lon.toFixed(5)}
-            </p>
-          )}
+          <p className="font-mono text-[11px] text-muted" title={`${lat.toFixed(5)}, ${lon.toFixed(5)}`}>
+            {hashOf(lat, lon)}
+          </p>
         </div>
         <button type="button" onClick={onClose} aria-label="Close flood outlook" className="rounded-md p-1 text-muted hover:bg-panel hover:text-ink">
           <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">

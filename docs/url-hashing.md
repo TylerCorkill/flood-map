@@ -3,23 +3,26 @@
 Every view of the map can be shared as a link. The link holds the whole map state in three short query parameters:
 
 ```
-/?h=AUPn8UkCY&s=Co24Kyq&p=AUPw5lTdd
+/?h=AUPn8UkCY&s=BUbcFZV&p=AUPw5lTdd
    └── center ─┘ └ state ┘ └─ point ─┘
 ```
 
 | param | length | holds | when |
 |---|---|---|---|
-| `h` | 9 chars | map center, as a [HexHash](https://github.com/TylerCorkill/hexhash) | always (or `lat`/`lon` in lat/lon mode) |
+| `h` | 9 chars | map center, as a [HexHash](https://github.com/TylerCorkill/hexhash) | always |
 | `s` | 7 chars | every other setting, bit-packed | always |
-| `p` | 9 chars | the selected point, as a HexHash | only while a point is selected (or `lat,lon` in lat/lon mode) |
+| `p` | 9 chars | the selected point, as a HexHash | only while a point is selected |
 
 All three use the same URL-safe base64 alphabet, `A–Z a–z 0–9 - _`, so a link never needs percent-encoding. Each parameter has a fixed length, so links for different views are always the same size.
+
+In the app, the **Link details** button next to **Copy link to this view** opens a modal that decodes the current link. It is the only place the app shows latitude and longitude: it decodes the center and the selected point to coordinates, and shows each field of `s` with its bits and meaning.
 
 The code lives in:
 
 - `src/lib/hexhash.ts`: the HexHash library, copied unchanged from [TylerCorkill/hexhash](https://github.com/TylerCorkill/hexhash). Keep the two in sync.
 - `src/lib/statehash.ts`: the `s` state code (`encodeState` / `decodeState`).
 - `src/state/store.ts`: `toSearch` builds the query string from the store, and `fromSearch` reads it back.
+- `src/components/ui/LinkDetails.tsx`: the Link details modal. `stateBits` in `statehash.ts` gives it each field's raw bits.
 
 ## Locations: HexHash (`h` and `p`)
 
@@ -44,9 +47,9 @@ The map writes HexHashes at the deepest level, 9 characters (`hh.MAX_LEVEL` = 8)
 
 To decode a HexHash, `fromSearch` takes `hh.center(hash)`. A location therefore comes back as the center of its ~30 cm cell, not exactly the clicked spot. That error is far below the resolution of the flood data. Hashes that fail `hh.isValid`, or that decode outside ±85° latitude (beyond the Web Mercator map), are ignored.
 
-**Lat/lon mode.** Setting **Location** to lat/lon in the panel writes plain coordinates with 5 decimals (~1 m) instead: `lat=…&lon=…` for the center and `p=lat,lon` for the point. Whether HexHash or lat/lon is in use is itself stored in `s`, so a link opens in the same mode it was shared in.
+Locations are always written as HexHashes; there is no option to write them as latitude/longitude. To see the coordinates, open **Link details**.
 
-**Selected point.** `p` is the point shown in the side panel's point card, set by clicking the map or picking a search result. It is written only while the card is open. Closing the card removes `p`. `fromSearch` treats a value containing a comma as `lat,lon` and any other value as a HexHash.
+**Selected point.** `p` is the point shown in the side panel's point card, set by clicking the map or picking a search result. It is written only while the card is open. Closing the card removes `p`.
 
 ## Settings: the state code (`s`)
 
@@ -60,7 +63,7 @@ The fields are listed most significant first:
 
 | # | field | bits | encoding | range |
 |---|---|---|---|---|
-| 1 | version | 3 | format version | `0` |
+| 1 | version | 4 | format version | `0` |
 | 2 | zoom | 12 | `round(zoom × 100)` | 0–2200 (zoom 0–22, 0.01 steps) |
 | 3 | slr | 3 | index into `SLR_STEPS` (0, 25, 50, 75, 100, 150, 200, 500 cm) | 0–7 |
 | 4 | storm | 2 | index into `STORMS` (none, annual, 20-yr, 100-yr) | 0–3 |
@@ -72,7 +75,6 @@ The fields are listed most significant first:
 | 10 | basemap | 2 | `topo`, `flat`, `satellite` | 0–2 |
 | 11 | theme | 2 | `system`, `light`, `dark` | 0–2 |
 | 12 | units | 1 | `m`, `ft` | 0–1 |
-| 13 | coords | 1 | HexHash, lat/lon | 0–1 |
 | | **total** | **42** | | |
 
 Notes:
@@ -96,18 +98,18 @@ The arithmetic uses ordinary multiplication and division, not `<<`, `>>` or `&`.
 
 ### Worked example
 
-The settings are zoom 13.5, SLR 2 m, 100-year storm, compare on (against 0 cm / no storm), flood extent and uncertainty layers, opacity 0.6, satellite, dark, feet, HexHash mode. They encode as `s=Co24Kyq`:
+The settings are zoom 13.5, SLR 2 m, 100-year storm, compare on (against 0 cm / no storm), flood extent and uncertainty layers, opacity 0.6, satellite, dark, feet. They encode as `s=BUbcFZV`:
 
 ```
-version zoom         slr storm cmp cslr cstorm layers opacity basemap theme units coords
-000     010101000110 110 11    1   000  00     101    0110010 10      10    1     0
-0       1350         6   3     1   0    0      5      50      2       2     1     0
-        =13.5        =200cm =100yr              ext+unc =0.60  satellite dark ft  HexHash
+version zoom         slr storm cmp cslr cstorm layers opacity basemap theme units
+0000    010101000110 110 11    1   000  00     101    0110010 10      10    1
+0       1350         6   3     1   0    0      5      50      2       2     1
+        =13.5        =200cm =100yr              ext+unc =0.60  satellite dark ft
 ```
 
-Read as 6-bit groups, the 42 bits are `000010 101000 110110 111000 001010 110010 101010`. That is 2, 40, 54, 56, 10, 50, 42, which is `C o 2 4 K y q` in the alphabet.
+Read as 6-bit groups, the 42 bits are `000001 010100 011011 011100 000101 011001 010101`. That is 1, 20, 27, 28, 5, 25, 21, which is `B U b c F Z V` in the alphabet.
 
-With the default settings (zoom 9.2, SLR 1 m, annual storm, all layers, opacity 0.75, topo, system theme, meters, HexHash), the code is `BzEQPBA`.
+With the default settings (zoom 9.2, SLR 1 m, annual storm, all layers, opacity 0.75, topo, system theme, meters), the code is `A5iIHgg`.
 
 ### Validation
 
@@ -134,9 +136,8 @@ Links made before the state code used one parameter per setting, with names that
 | `bm` | basemap; the older `bm=dark` means the flat map in dark mode |
 | `th` | `light` or `dark` |
 | `u` | `ft` |
-| `loc` | `ll` for lat/lon mode |
 
-The map then rewrites the address bar in the new form, after the usual 250 ms debounce, so the old parameters disappear after the first load.
+`loc=ll` (the old lat/lon option) is ignored. The map then rewrites the address bar in the new form, after the usual 250 ms debounce, so the old parameters disappear after the first load.
 
 ## Changing the format
 
@@ -149,4 +150,4 @@ To add a shareable setting:
 
 To change how an existing field is encoded (its range, order or list of values), also bump `VERSION`. Old codes would otherwise decode to the wrong settings without any error.
 
-A location setting belongs in `h`/`p`, not `s`. Use `hashOf` and `hh.center` so it gets the same encoding and the same lat/lon option.
+A new location belongs in its own HexHash parameter, like `h` and `p`, not in `s`. Use `hashOf` and `hh.center` so it gets the same encoding.

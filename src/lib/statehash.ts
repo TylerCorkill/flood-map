@@ -4,7 +4,7 @@
 // Full description, with a worked example: docs/url-hashing.md.
 import { ALPHABET } from "@/lib/hexhash";
 import { SLR_STEPS, STORMS } from "@/lib/scenarios";
-import type { Basemap, Coords, LayerToggles, ThemeMode } from "@/state/store";
+import type { Basemap, LayerToggles, ThemeMode } from "@/state/store";
 import type { Units } from "@/lib/scenarios";
 
 export type StateFields = {
@@ -19,7 +19,6 @@ export type StateFields = {
   basemap: Basemap;
   themeMode: ThemeMode;
   units: Units;
-  coords: Coords;
 };
 
 export const STATE_LENGTH = 7;
@@ -34,7 +33,7 @@ const MAX_OPACITY = 90; // opacity × 100 − 10
 
 /** Field widths in bits, most significant first. Must sum to 6 × STATE_LENGTH. */
 const FIELDS = [
-  ["version", 3],
+  ["version", 4],
   ["zoom", 12],
   ["slr", 3],
   ["storm", 2],
@@ -46,7 +45,6 @@ const FIELDS = [
   ["basemap", 2],
   ["themeMode", 2],
   ["units", 1],
-  ["coords", 1],
 ] as const;
 type FieldName = (typeof FIELDS)[number][0];
 
@@ -68,7 +66,6 @@ export function encodeState(s: StateFields): string {
     basemap: idx(BASEMAPS, s.basemap),
     themeMode: idx(THEMES, s.themeMode),
     units: s.units === "ft" ? 1 : 0,
-    coords: s.coords === "latlon" ? 1 : 0,
   };
   // Numbers, not `<<`: 42 bits overflow JS's 32-bit bitwise ops but are exact in a double.
   let n = 0;
@@ -81,8 +78,8 @@ export function encodeState(s: StateFields): string {
   return out;
 }
 
-/** Decode a state code; `null` if it is malformed, from an unknown version, or out of range. */
-export function decodeState(code: string): StateFields | null {
+/** Split a code into its raw field values, with no range checks; `null` if it is not 7 alphabet characters. */
+function unpack(code: string): Record<FieldName, number> | null {
   if (code.length !== STATE_LENGTH) return null;
   let n = 0;
   for (const ch of code) {
@@ -97,6 +94,22 @@ export function decodeState(code: string): StateFields | null {
     v[name] = n % size;
     n = Math.floor(n / size);
   }
+  return v;
+}
+
+export type FieldBits = { name: FieldName; bits: number; raw: number; binary: string };
+
+/** Each field's raw value and bits, most significant first, for showing how a code breaks down. */
+export function stateBits(code: string): FieldBits[] | null {
+  const v = unpack(code);
+  if (!v) return null;
+  return FIELDS.map(([name, bits]) => ({ name, bits, raw: v[name], binary: v[name].toString(2).padStart(bits, "0") }));
+}
+
+/** Decode a state code; `null` if it is malformed, from an unknown version, or out of range. */
+export function decodeState(code: string): StateFields | null {
+  const v = unpack(code);
+  if (!v) return null;
   if (
     v.version !== VERSION ||
     v.zoom > MAX_ZOOM ||
@@ -120,6 +133,5 @@ export function decodeState(code: string): StateFields | null {
     basemap: BASEMAPS[v.basemap],
     themeMode: THEMES[v.themeMode],
     units: v.units === 1 ? "ft" : "m",
-    coords: v.coords === 1 ? "latlon" : "hash",
   };
 }
