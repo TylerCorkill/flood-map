@@ -80,7 +80,7 @@ export function Search({
               onClose();
             }
           }}
-          className="w-full rounded-lg border border-line bg-panel py-2 pl-9 pr-16 text-sm placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+          className="w-full rounded-lg border border-line bg-panel py-2 pl-9 pr-16 text-base md:text-sm placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
         />
         <button
           type="submit"
