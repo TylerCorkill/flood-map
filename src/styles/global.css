@@ -1,0 +1,154 @@
+@import "tailwindcss";
+@source not "../../data";
+@source not "../../public";
+
+:root {
+  --bg: #f6f8fa;
+  --panel: #ffffff;
+  --panel-2: #f1f4f7;
+  --ink: #0f1c2b;
+  --muted: #5b6b7c;
+  --line: #dde3ea;
+  --accent: #0b63ce;
+  --accent-ink: #ffffff;
+  --flood: #1d74f5;
+  --low: #f59e0b;
+  --unc: #a78bfa;
+  --guide: #0e9f6e;
+  --overlay: rgb(255 255 255 / 0.85);
+  --icon-filter: none;
+  color-scheme: light;
+}
+
+/*
+ * Dark palette. The map page sets <html data-theme> from its light/dark option;
+ * pages without it follow the OS. Keep the two blocks identical.
+ */
+:root[data-theme="dark"] {
+  --bg: #0b1118;
+  --panel: #111a24;
+  --panel-2: #172331;
+  --ink: #e6edf5;
+  --muted: #93a3b5;
+  --line: #243345;
+  --accent: #4c9bff;
+  --accent-ink: #04111f;
+  --guide: #34d399;
+  --overlay: rgb(17 26 36 / 0.85);
+  --icon-filter: invert(1);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1118;
+    --panel: #111a24;
+    --panel-2: #172331;
+    --ink: #e6edf5;
+    --muted: #93a3b5;
+    --line: #243345;
+    --accent: #4c9bff;
+    --accent-ink: #04111f;
+    --guide: #34d399;
+    --overlay: rgb(17 26 36 / 0.85);
+    --icon-filter: invert(1);
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* MapLibre controls follow the theme */
+.maplibregl-ctrl-group {
+  background: var(--panel) !important;
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12) !important;
+}
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--line) !important;
+}
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: var(--icon-filter);
+}
+.maplibregl-ctrl-attrib {
+  background: var(--overlay) !important;
+  color: var(--muted);
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--ink);
+}
+.maplibregl-ctrl-attrib-button {
+  filter: var(--icon-filter);
+}
+/* !important: maplibre-gl.css loads after this file. */
+.maplibregl-ctrl-scale {
+  background: var(--overlay) !important;
+  color: var(--ink) !important;
+  border-color: var(--ink) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+.prose-content h2 {
+  font-size: 1.375rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  margin-top: 2.5rem;
+  margin-bottom: 0.75rem;
+}
+.prose-content h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+.prose-content p,
+.prose-content li {
+  color: var(--muted);
+  line-height: 1.65;
+}
+.prose-content p + p {
+  margin-top: 0.75rem;
+}
+.prose-content ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+  margin-top: 0.5rem;
+}
+.prose-content li + li {
+  margin-top: 0.35rem;
+}
+.prose-content a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+.prose-content a:hover {
+  text-decoration: underline;
+}
+.prose-content strong {
+  color: var(--ink);
+  font-weight: 600;
+}

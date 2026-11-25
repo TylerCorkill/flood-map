@@ -1,0 +1,37 @@
+---
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
+import "@/styles/global.css";
+
+interface Props {
+  /** Page title; the site name is appended. Omit for the home page. */
+  title?: string;
+  description?: string;
+}
+
+const SITE = "Coastal Flood Risk Map";
+const {
+  title,
+  description = "Explore USGS CoSMoS projections of coastal flooding across California for sea level rise from 0 to 16.4 ft combined with storms.",
+} = Astro.props;
+const fullTitle = title ? `${title} | ${SITE}` : `California ${SITE}`;
+---
+
+<!doctype html>
+<html lang="en" class="h-full antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <!-- Block search indexing; paired with public/robots.txt and the X-Robots-Tag header. -->
+    <meta name="robots" content="noindex, nofollow, nocache" />
+    <meta name="googlebot" content="noindex, nofollow, noimageindex" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111a24" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+  </head>
+  <body class="min-h-full bg-bg font-sans text-ink">
+    <slot />
+  </body>
+</html>

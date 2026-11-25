@@ -1,0 +1,16 @@
+---
+import Base from "@/layouts/Base.astro";
+import FloodMap from "@/components/FloodMap.tsx";
+---
+
+<Base>
+  <main>
+    <h1 class="sr-only">California coastal flood risk map</h1>
+    {/* MapLibre needs window/WebGL and the store reads the URL at creation, so render in the browser only. */}
+    <FloodMap client:only="react">
+      <div slot="fallback" class="fixed inset-0 flex items-center justify-center bg-bg text-sm text-muted" role="status">
+        Loading map…
+      </div>
+    </FloodMap>
+  </main>
+</Base>

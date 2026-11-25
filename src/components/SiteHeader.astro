@@ -1,0 +1,66 @@
+---
+import { DATA_URL } from "@/lib/links";
+
+interface Props {
+  active: "/" | "/science";
+}
+
+const NAV = [
+  { href: "/", label: "Flood risk map" },
+  { href: "/science", label: "Science" },
+] as const;
+
+const { active } = Astro.props;
+---
+
+<header class="sticky top-0 z-20 border-b border-line bg-panel/85 backdrop-blur">
+  <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
+    {/* Same brand markup as the map panel in FloodMap.tsx (which omits the subtitle); change both together. */}
+    <a href="/" class="flex items-center gap-2.5 rounded-md outline-offset-4">
+      <svg viewBox="0 0 32 32" class="h-7 w-7" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="var(--accent)" />
+        <path
+          d="M4 19c3 0 3-2.5 6-2.5s3 2.5 6 2.5 3-2.5 6-2.5 3 2.5 6 2.5"
+          fill="none"
+          stroke="var(--accent-ink)"
+          stroke-width="2.2"
+          stroke-linecap="round"
+        />
+        <path
+          d="M4 24.5c3 0 3-2.5 6-2.5s3 2.5 6 2.5 3-2.5 6-2.5 3 2.5 6 2.5"
+          fill="none"
+          stroke="var(--accent-ink)"
+          stroke-opacity=".55"
+          stroke-width="2.2"
+          stroke-linecap="round"
+        />
+        <circle cx="22" cy="10" r="3.2" fill="var(--accent-ink)" />
+      </svg>
+      <span class="leading-tight">
+        <span class="block text-[15px] font-semibold tracking-tight">Coastal Flood Risk Map</span>
+        <span class="block text-xs text-muted">California coastal hazards</span>
+      </span>
+    </a>
+    <nav aria-label="Main" class="flex items-center gap-1 text-sm">
+      {
+        NAV.map((n) => (
+          <a
+            href={n.href}
+            aria-current={active === n.href ? "page" : undefined}
+            class="rounded-md px-2.5 py-1.5 text-muted hover:bg-panel-2 hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
+          >
+            {n.label}
+          </a>
+        ))
+      }
+      <a
+        href={DATA_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="rounded-md px-2.5 py-1.5 text-muted hover:bg-panel-2 hover:text-ink"
+      >
+        Data
+      </a>
+    </nav>
+  </div>
+</header>

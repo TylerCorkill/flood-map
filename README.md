@@ -1,0 +1,54 @@
+# California Coastal Flood Risk Map
+
+An interactive coastal flood risk map for California. It is built on the **statewide (merged counties) USGS CoSMoS flood projections** from [Point Blue's download page](https://data.pointblue.org/apps/ocof2_flood_map/download_data#!?z=6&lat=37.2695121765137&lon=-119.3063926696775&grp=23&asc=1&abl=42&slr=0&sto=0&hol&nou=false&csl=0&cst=0&cho&cno=false&opc=). The site's **Data** links go to the same page.
+
+- **32 scenarios**: sea level rise of 0, 0.8, 1.6, 2.5, 3.3, 4.9, 6.6 and 16.4 ft, each with no storm, an annual storm, a 20-year storm or a 100-year storm.
+- **Layers**: flood extent, flood-prone low-lying areas, and the uncertainty range (min/max flooding).
+- **Point outlook**: click anywhere to see which of the 32 scenarios flood that spot, read straight from the vector tiles.
+- **Compare**: a swipe view between two scenarios.
+- **Other features**: address search (Nominatim), flat, topographic (hillshade and contours) and satellite basemaps, a light/dark mode that themes both the map and the controls, ft/m units, shareable URLs, and a mobile bottom-sheet layout.
+- **Pages**: `/science` explains how the projections are made.
+
+Stack: Astro 7 (static output) with React 19 for the map, Tailwind 4, MapLibre GL 6 with PMTiles, and Zustand. The build is plain static files in `dist/`, and there is no tile server: the browser reads only the tiles it needs from static `.pmtiles` files using HTTP range requests.
+
+## Setup
+
+```bash
+npm install    # postinstall copies the MapLibre worker to public/vendor
+npm run dev    # astro dev, runs in the background (astro dev stop / logs)
+npm run build  # static site → dist/
+npm run preview
+```
+
+The 128 tile files are committed in `public/tiles`. To rebuild them, install the pipeline tools (`brew install gdal tippecanoe pmtiles`), download the 16 statewide `CA_*.zip` packages from Point Blue's download page into `data/raw`, and run `npm run data:build`, which turns the 128 shapefiles into `public/tiles/*.pmtiles`.
+
+`data/build.sh [jobs]` can be resumed: it skips layers that already exist. Each layer is:
+
+```
+ogr2ogr (UTM 10N → WGS84, attributes dropped) → GeoJSONSeq → tippecanoe -Z4 -z14 → {product}_slr{xxx}_w{yyy}.pmtiles
+```
+
+Here `product` is one of `fldhazd` (flood extent), `lowfld` (low-lying), `maxinun` or `mininun` (uncertainty bounds).
+
+## Deploying
+
+`npm run build` writes a static site to `dist/`, including the tiles from `public/tiles`. Host it on any static host that supports range requests, such as S3, R2, Netlify, Cloudflare Pages or a CDN. To serve tiles from elsewhere, set `PUBLIC_TILES_URL` to their base URL at build time; it defaults to `/tiles`.
+
+The site blocks search indexing with a `robots` meta tag, `robots.txt` and an `X-Robots-Tag` header. Astro sends that header only in dev and preview. In production, `public/_headers` sets it on Netlify and Cloudflare Pages; other hosts need the header added in their own config.
+
+## URL parameters
+
+Where a parameter exists in the original app, it uses the same name.
+
+| param | meaning |
+|---|---|
+| `z`, `lat`, `lon` | map view |
+| `slr` | SLR in cm (0, 25, 50, 75, 100, 150, 200, 500) |
+| `sto` | storm (0, 1, 20, 100) |
+| `lyr` | layers, comma-separated: `ext`, `low`, `unc` |
+| `cmp`, `csl`, `cst` | compare mode and the compare scenario |
+| `bm`, `th`, `u`, `op` | basemap (`topo` default, `flat`, `satellite`), light/dark mode (`light`, `dark`; when omitted, the user's last choice saved in the browser, else the OS setting; older `bm=dark` links open the flat map in dark mode), units (`m` default, `ft`), opacity |
+
+## Credits
+
+Flood projections come from the USGS Coastal Storm Modeling System (CoSMoS) and are distributed by Point Blue Conservation Science and USGS. Basemaps are from OpenFreeMap / OpenStreetMap and Esri; topographic hillshade and contours are derived from Mapzen Terrain Tiles (AWS Open Data). This is an independent, unofficial map.
