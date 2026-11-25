@@ -6,7 +6,7 @@ An interactive coastal flood risk map for California. It is built on the **state
 - **Layers**: flood extent, flood-prone low-lying areas, and the uncertainty range (min/max flooding).
 - **Point outlook**: click anywhere to see which of the 32 scenarios flood that spot, read straight from the vector tiles.
 - **Compare**: a swipe view between two scenarios.
-- **Other features**: address search (Nominatim), flat, topographic (hillshade and contours) and satellite basemaps, a light/dark mode that themes both the map and the controls, ft/m units, shareable URLs that give the location as a [HexHash](#url-parameters) (a hexagonal geohash; switch to lat/lon under **Location**), and a mobile bottom-sheet layout.
+- **Other features**: address search (Nominatim), flat, topographic (hillshade and contours) and satellite basemaps, a light/dark mode that themes both the map and the controls, ft/m units, shareable URLs that give the location as a [HexHash](https://github.com/TylerCorkill/hexhash) (a hexagonal geohash; switch to lat/lon under **Location**), and a mobile bottom-sheet layout.
 - **Pages**: `/science` explains how the projections are made.
 
 Stack: Astro 7 (static output) with React 19 for the map, Tailwind 4, MapLibre GL 6 with PMTiles, and Zustand. The build is plain static files in `dist/`, and there is no tile server: the browser reads only the tiles it needs from static `.pmtiles` files using HTTP range requests.
@@ -38,18 +38,18 @@ The site blocks search indexing with a `robots` meta tag, `robots.txt` and an `X
 
 ## URL parameters
 
-Where a parameter exists in the original app, it uses the same name.
+A link has two parts: the map center and a fixed-length state code, e.g. `?h=XXXXXXXXX&s=XXXXXXX`.
 
 | param | meaning |
 |---|---|
-| `z` | map zoom |
-| `h` | map center as a 9-character HexHash (~30 cm cells); the default |
-| `lat`, `lon`, `loc` | map center as coordinates, written with `loc=ll` when **Location** is set to lat/lon; `lat`/`lon` links without `h` still work |
-| `slr` | SLR in cm (0, 25, 50, 75, 100, 150, 200, 500) |
-| `sto` | storm (0, 1, 20, 100) |
-| `lyr` | layers, comma-separated: `ext`, `low`, `unc` |
-| `cmp`, `csl`, `cst` | compare mode and the compare scenario |
-| `bm`, `th`, `u`, `op` | basemap (`topo` default, `flat`, `satellite`), light/dark mode (`light`, `dark`; when omitted, the user's last choice saved in the browser, else the OS setting; older `bm=dark` links open the flat map in dark mode), units (`m` default, `ft`), opacity |
+| `h` | map center as a 9-character [HexHash](https://github.com/TylerCorkill/hexhash) (~30 cm cells); the default |
+| `lat`, `lon` | map center as coordinates, written when **Location** is set to lat/lon |
+| `s` | every other setting (zoom, scenario, compare, layers, opacity, basemap, theme, units, location format), bit-packed into a 7-character code |
+| `p` | the selected point, when there is one: a 9-character HexHash, or `lat,lon` when **Location** is set to lat/lon |
+
+Links without a valid `s` are read the old way, one parameter per setting (`z`, `slr`, `sto`, `lyr`, …), and the address bar is then rewritten in the new form.
+
+[docs/url-hashing.md](docs/url-hashing.md) describes the whole scheme: how HexHash works, the bit layout of `s` with a worked example, validation, old links, and how to add a setting.
 
 ## Credits
 

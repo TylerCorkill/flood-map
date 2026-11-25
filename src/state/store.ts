@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { SLR_STEPS, STORMS, type Units } from "@/lib/scenarios";
 import * as hh from "@/lib/hexhash";
+import { decodeState, encodeState } from "@/lib/statehash";
 
 export type Basemap = "flat" | "topo" | "satellite";
 /** Picks the light or dark flat/topo style and themes the UI. */
@@ -29,6 +30,7 @@ export type LayerToggles = {
 };
 
 export type View = { lon: number; lat: number; zoom: number };
+export type Point = { lon: number; lat: number };
 
 export type MapState = {
   slr: number;
@@ -45,6 +47,8 @@ export type MapState = {
   units: Units;
   coords: Coords;
   view: View;
+  /** The clicked or searched point whose flood risk the panel shows; written to the URL as `p`. */
+  probe: Point | null;
 };
 
 type Actions = {
@@ -68,6 +72,7 @@ const DEFAULTS: MapState = {
   units: "m",
   coords: "hash",
   view: DEFAULT_VIEW,
+  probe: null,
 };
 
 const SLR_SET = new Set<number>(SLR_STEPS);
@@ -101,9 +106,41 @@ function centerFrom(p: URLSearchParams): Pick<View, "lat" | "lon"> {
   };
 }
 
-/** Parse shareable URL params. Keys mirror the legacy hazard map where they overlap (slr, sto, csl, cst, z, lat, lon). */
+/** Selected point from `p`: a HexHash, or `lat,lon`. */
+function pointFrom(p: URLSearchParams): Point | null {
+  const v = p.get("p");
+  if (!v) return null;
+  if (v.includes(",")) {
+    const [lat, lon] = v.split(",").map(Number);
+    return Number.isFinite(lat) && Number.isFinite(lon) && lat > -85 && lat < 85 && lon > -180 && lon < 180
+      ? { lat, lon }
+      : null;
+  }
+  if (!hh.isValid(v)) return null;
+  const [lat, lon] = hh.center(v);
+  return lat > -85 && lat < 85 ? { lat, lon } : null;
+}
+
+/** Parse shareable URL params: the center (`h` or `lat`/`lon`), the selected point (`p`) and the `s` state code, else the older one-param-per-setting form. */
 export function fromSearch(search: string): MapState {
   const p = new URLSearchParams(search);
+  const code = p.get("s");
+  const st = code ? decodeState(code) : null;
+  if (!st) return { ...fromLegacy(p), probe: pointFrom(p) };
+  const { zoom, themeMode: tm, ...rest } = st;
+  // "system" means the link has no explicit pick: use the user's saved choice, then the OS.
+  const themeMode: ThemeMode = tm === "system" ? (storedTheme() ?? "system") : tm;
+  return {
+    ...rest,
+    themeMode,
+    theme: resolveTheme(themeMode),
+    view: { ...centerFrom(p), zoom },
+    probe: pointFrom(p),
+  };
+}
+
+/** Links from before the `s` code. Keys mirror the legacy hazard map where they overlap (slr, sto, csl, cst, z, lat, lon). */
+function fromLegacy(p: URLSearchParams): Omit<MapState, "probe"> {
   const lyr = p.get("lyr");
   const set = lyr ? new Set(lyr.split(",")) : null;
   const bm = p.get("bm");
@@ -135,32 +172,20 @@ export function fromSearch(search: string): MapState {
 
 export function toSearch(s: MapState): string {
   const p = new URLSearchParams();
-  p.set("z", s.view.zoom.toFixed(2));
   if (s.coords === "hash") {
     p.set("h", hashOf(s.view.lat, s.view.lon));
   } else {
     p.set("lat", s.view.lat.toFixed(5));
     p.set("lon", s.view.lon.toFixed(5));
-    p.set("loc", "ll");
   }
-  p.set("slr", String(s.slr));
-  p.set("sto", String(s.storm));
-  const lyr = [
-    s.layers.fldhazd && "ext",
-    s.layers.lowfld && "low",
-    s.layers.uncertainty && "unc",
-  ].filter(Boolean);
-  p.set("lyr", lyr.join(","));
-  if (s.opacity !== DEFAULTS.opacity) p.set("op", s.opacity.toFixed(2));
-  if (s.basemap !== DEFAULTS.basemap) p.set("bm", s.basemap);
-  if (s.themeMode !== "system") p.set("th", s.themeMode);
-  if (s.units !== "m") p.set("u", s.units);
-  if (s.compare) {
-    p.set("cmp", "1");
-    p.set("csl", String(s.cslr));
-    p.set("cst", String(s.cstorm));
+  // Everything but the center, as one fixed-length code (src/lib/statehash.ts).
+  p.set("s", encodeState({ ...s, zoom: s.view.zoom }));
+  if (s.probe) {
+    const { lat, lon } = s.probe;
+    p.set("p", s.coords === "hash" ? hashOf(lat, lon) : `${lat.toFixed(5)},${lon.toFixed(5)}`);
   }
-  return p.toString();
+  // Commas are legal in a query string; keep `p=lat,lon` readable.
+  return p.toString().replaceAll("%2C", ",");
 }
 
 export const useMapStore = create<MapState & Actions>()((set) => ({

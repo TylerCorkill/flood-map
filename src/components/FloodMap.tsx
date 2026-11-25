@@ -8,7 +8,7 @@ import { ScenarioControls } from "@/components/ui/ScenarioControls";
 import { BasemapControls, LayerControls } from "@/components/ui/LayerControls";
 import { Search } from "@/components/ui/Search";
 import { ProbeCard } from "@/components/ui/ProbeCard";
-import { useMapStore } from "@/state/store";
+import { useMapStore, type Point } from "@/state/store";
 import { slrLabel, stormInfo } from "@/lib/scenarios";
 
 const COMPARE_ACCENT = "#9333ea";
@@ -65,7 +65,8 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
 
 export default function FloodMap() {
   const s = useMapStore();
-  const [probe, setProbe] = useState<{ lon: number; lat: number } | null>(null);
+  const probe = s.probe;
+  const setProbe = useCallback((probe: Point | null) => useMapStore.getState().set({ probe }), []);
   const [split, setSplit] = useState(50);
   const [snap, setSnap] = useState<Snap>("open");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -84,7 +85,7 @@ export default function FloodMap() {
   const onClickPoint = useCallback((p: { lng: number; lat: number }) => {
     setProbe({ lon: p.lng, lat: p.lat });
     setSnap((v) => (v === "collapsed" ? "open" : v));
-  }, []);
+  }, [setProbe]);
 
   // Bottom-sheet drag (mobile only): press on the sheet's header, drag past a small
   // threshold to resize, release to snap. Taps below the threshold stay clicks.
