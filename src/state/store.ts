@@ -1,11 +1,14 @@
 import { create } from "zustand";
 import { SLR_STEPS, STORMS, type Units } from "@/lib/scenarios";
+import * as hh from "@/lib/hexhash";
 
 export type Basemap = "flat" | "topo" | "satellite";
 /** Picks the light or dark flat/topo style and themes the UI. */
 export type Theme = "light" | "dark";
 /** "system" until the user picks light or dark; resolves to a Theme. */
 export type ThemeMode = "system" | Theme;
+/** How locations are shown and shared: HexHash (default) or latitude/longitude. */
+export type Coords = "hash" | "latlon";
 
 const THEME_KEY = "coastal-hazard-theme";
 
@@ -40,6 +43,7 @@ export type MapState = {
   /** Resolved from themeMode; read this to style the map and UI. */
   theme: Theme;
   units: Units;
+  coords: Coords;
   view: View;
 };
 
@@ -62,6 +66,7 @@ const DEFAULTS: MapState = {
   themeMode: "system",
   theme: "light",
   units: "m",
+  coords: "hash",
   view: DEFAULT_VIEW,
 };
 
@@ -78,6 +83,22 @@ function num(v: string | null, ok: (n: number) => boolean, fallback: number) {
   if (v === null) return fallback;
   const n = Number(v);
   return Number.isFinite(n) && ok(n) ? n : fallback;
+}
+
+/** HexHash of a point at full precision (9 chars, ~30 cm). */
+export const hashOf = (lat: number, lon: number) => hh.encode(lat, lon, hh.MAX_LEVEL);
+
+/** Map center from `h` (a HexHash), else from `lat`/`lon` (legacy links and `loc=ll`). */
+function centerFrom(p: URLSearchParams): Pick<View, "lat" | "lon"> {
+  const h = p.get("h");
+  if (h && hh.isValid(h)) {
+    const [lat, lon] = hh.center(h);
+    if (lat > -85 && lat < 85) return { lat, lon };
+  }
+  return {
+    lon: num(p.get("lon"), (n) => n > -180 && n < 180, DEFAULTS.view.lon),
+    lat: num(p.get("lat"), (n) => n > -85 && n < 85, DEFAULTS.view.lat),
+  };
 }
 
 /** Parse shareable URL params. Keys mirror the legacy hazard map where they overlap (slr, sto, csl, cst, z, lat, lon). */
@@ -104,9 +125,9 @@ export function fromSearch(search: string): MapState {
     themeMode,
     theme: resolveTheme(themeMode),
     units: p.get("u") === "ft" ? "ft" : "m",
+    coords: p.get("loc") === "ll" ? "latlon" : "hash",
     view: {
-      lon: num(p.get("lon"), (n) => n > -180 && n < 180, DEFAULTS.view.lon),
-      lat: num(p.get("lat"), (n) => n > -85 && n < 85, DEFAULTS.view.lat),
+      ...centerFrom(p),
       zoom: num(p.get("z"), (n) => n >= 0 && n <= 22, DEFAULTS.view.zoom),
     },
   };
@@ -115,8 +136,13 @@ export function fromSearch(search: string): MapState {
 export function toSearch(s: MapState): string {
   const p = new URLSearchParams();
   p.set("z", s.view.zoom.toFixed(2));
-  p.set("lat", s.view.lat.toFixed(5));
-  p.set("lon", s.view.lon.toFixed(5));
+  if (s.coords === "hash") {
+    p.set("h", hashOf(s.view.lat, s.view.lon));
+  } else {
+    p.set("lat", s.view.lat.toFixed(5));
+    p.set("lon", s.view.lon.toFixed(5));
+    p.set("loc", "ll");
+  }
   p.set("slr", String(s.slr));
   p.set("sto", String(s.storm));
   const lyr = [

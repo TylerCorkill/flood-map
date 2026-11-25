@@ -447,6 +447,7 @@ export default function FloodMap() {
               lon={probe.lon}
               lat={probe.lat}
               units={s.units}
+              coords={s.coords}
               current={{ slr: s.slr, storm: s.storm }}
               onPick={(slr, storm) => s.set({ slr, storm })}
               onClose={() => setProbe(null)}

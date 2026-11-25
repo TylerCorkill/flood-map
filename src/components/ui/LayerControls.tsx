@@ -1,4 +1,4 @@
-import { useMapStore, type Basemap, type LayerToggles, type Theme } from "@/state/store";
+import { useMapStore, type Basemap, type Coords, type LayerToggles, type Theme } from "@/state/store";
 import { PRODUCTS } from "@/lib/scenarios";
 import { BASEMAPS, PRODUCT_STYLE } from "@/components/map/layers";
 
@@ -136,6 +136,7 @@ export function BasemapControls() {
   const basemap = useMapStore((s) => s.basemap);
   const theme = useMapStore((s) => s.theme);
   const units = useMapStore((s) => s.units);
+  const coords = useMapStore((s) => s.coords);
   const set = useMapStore((s) => s.set);
   return (
     <section aria-label="Map" className="space-y-2">
@@ -160,6 +161,15 @@ export function BasemapControls() {
           ]}
         />
       </div>
+      <Segmented<Coords>
+        label="Location"
+        value={coords}
+        onChange={(v) => set({ coords: v })}
+        options={[
+          { value: "hash", label: "HexHash" },
+          { value: "latlon", label: "Lat, lon" },
+        ]}
+      />
       <Segmented<Basemap>
         label="Basemap"
         value={basemap}
