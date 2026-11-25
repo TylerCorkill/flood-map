@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { Map as MLMap } from "maplibre-gl";
 import MapCanvas from "@/components/map/MapCanvas";
@@ -11,6 +12,17 @@ import { useMapStore } from "@/state/store";
 import { slrLabel, stormInfo } from "@/lib/scenarios";
 
 const COMPARE_ACCENT = "#9333ea";
+
+/**
+ * Mobile bottom-sheet snap points. `collapsed` shows only the header; `open` (the
+ * initial state) ends just below the storm controls, measured at runtime; `full` is 92dvh.
+ */
+type Snap = "collapsed" | "open" | "full";
+const SNAP_ORDER: Snap[] = ["collapsed", "open", "full"];
+const SNAP_VH: Record<Exclude<Snap, "collapsed">, number> = { open: 70, full: 92 }; // `open` is the fallback before measuring
+const OPEN_GAP = 16; // px of panel shown below the storm controls in the `open` state
+const DRAG_THRESHOLD = 6; // px before a press on the header becomes a drag
+const FLICK_VELOCITY = 0.5; // px/ms
 
 /** Keep two maps' cameras locked together. */
 function linkMaps(a: MLMap, b: MLMap) {
@@ -55,7 +67,12 @@ export default function FloodMap() {
   const s = useMapStore();
   const [probe, setProbe] = useState<{ lon: number; lat: number } | null>(null);
   const [split, setSplit] = useState(50);
-  const [sheetOpen, setSheetOpen] = useState(true);
+  const [snap, setSnap] = useState<Snap>("open");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchBtnRef = useRef<HTMLButtonElement>(null);
+  const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const [headerHeight, setHeaderHeight] = useState(73);
+  const [openHeight, setOpenHeight] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   // Bumped whenever a map instance is (re)created so effects that attach to maps re-run.
   const [mapGen, setMapGen] = useState(0);
@@ -66,8 +83,100 @@ export default function FloodMap() {
 
   const onClickPoint = useCallback((p: { lng: number; lat: number }) => {
     setProbe({ lon: p.lng, lat: p.lat });
-    setSheetOpen(true);
+    setSnap((v) => (v === "collapsed" ? "open" : v));
   }, []);
+
+  // Bottom-sheet drag (mobile only): press on the sheet's header, drag past a small
+  // threshold to resize, release to snap. Taps below the threshold stay clicks.
+  const asideRef = useRef<HTMLElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const scenarioRef = useRef<HTMLDivElement>(null);
+  const didDrag = useRef(false);
+
+  // Measure the header (collapsed height) and the distance from the sheet's top to the
+  // bottom of the primary scenario controls (open height). Re-measured on any resize.
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    const body = bodyRef.current;
+    const scenario = scenarioRef.current;
+    const aside = asideRef.current;
+    if (!header || !body || !scenario || !aside) return;
+    const measure = () => {
+      setHeaderHeight(header.offsetHeight);
+      const bottom = scenario.getBoundingClientRect().bottom - aside.getBoundingClientRect().top + body.scrollTop;
+      setOpenHeight(Math.round(bottom + OPEN_GAP));
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(header);
+    ro.observe(scenario);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  const vhPx = (vh: number) => (window.innerHeight * vh) / 100;
+  const snapPx = (k: Snap) =>
+    k === "collapsed"
+      ? headerHeight
+      : k === "open"
+        ? Math.min(openHeight ?? vhPx(SNAP_VH.open), vhPx(SNAP_VH.full))
+        : vhPx(SNAP_VH.full);
+  const clampSheet = (h: number) => Math.min(snapPx("full"), Math.max(snapPx("collapsed"), h));
+
+  // Move/up listen on window (like the compare swipe handle) so a mouse drag keeps
+  // tracking after the pointer leaves the header; touch pointers are captured anyway.
+  function onSheetPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
+    if (e.button !== 0 || window.matchMedia("(min-width: 768px)").matches || !asideRef.current) return;
+    didDrag.current = false;
+    const d = {
+      id: e.pointerId,
+      startY: e.clientY,
+      startH: asideRef.current.offsetHeight,
+      active: false,
+      lastY: e.clientY,
+      lastT: e.timeStamp,
+      v: 0,
+    };
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== d.id) return;
+      const dy = ev.clientY - d.startY;
+      if (!d.active) {
+        if (Math.abs(dy) < DRAG_THRESHOLD) return;
+        d.active = true;
+        didDrag.current = true;
+      }
+      const dt = ev.timeStamp - d.lastT;
+      if (dt > 0) d.v = (ev.clientY - d.lastY) / dt;
+      d.lastY = ev.clientY;
+      d.lastT = ev.timeStamp;
+      setDragHeight(clampSheet(d.startH - dy));
+    };
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== d.id) return;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      if (!d.active) return;
+      const h = clampSheet(d.startH - (ev.clientY - d.startY));
+      let next: Snap;
+      if (Math.abs(d.v) > FLICK_VELOCITY) {
+        // Flick: go to the next snap point in the flick direction (up = negative velocity).
+        const goingUp = d.v < 0;
+        const ahead = SNAP_ORDER.filter((k) => (goingUp ? snapPx(k) > h + 1 : snapPx(k) < h - 1));
+        next = ahead.length ? ahead[goingUp ? 0 : ahead.length - 1] : goingUp ? "full" : "collapsed";
+      } else {
+        next = SNAP_ORDER.reduce((a, b) => (Math.abs(snapPx(b) - h) < Math.abs(snapPx(a) - h) ? b : a));
+      }
+      setSnap(next);
+      setDragHeight(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  }
 
   // Probe marker(s)
   useEffect(() => {
@@ -191,80 +300,131 @@ export default function FloodMap() {
 
       {/* Control panel: floating sidebar on desktop, bottom sheet on mobile */}
       <aside
+        ref={asideRef}
         aria-label="Map controls"
-        className={`absolute z-20 flex flex-col overflow-hidden border-line bg-panel/95 shadow-xl backdrop-blur
+        style={
+          {
+            "--sheet-h":
+              dragHeight != null
+                ? `${dragHeight}px`
+                : snap === "collapsed"
+                  ? `${headerHeight}px`
+                  : snap === "open" && openHeight != null
+                    ? `min(${openHeight}px, ${SNAP_VH.full}dvh)`
+                    : `${SNAP_VH[snap]}dvh`,
+          } as CSSProperties
+        }
+        className={`absolute z-20 flex max-h-(--sheet-h) flex-col overflow-hidden border-line bg-panel/95 shadow-xl backdrop-blur
           inset-x-0 bottom-0 rounded-t-2xl border-t
           md:inset-x-auto md:top-3 md:bottom-3 md:left-3 md:max-h-none md:w-[372px] md:rounded-2xl md:border
-          transition-[max-height] duration-300 ${sheetOpen ? "max-h-[70dvh]" : "max-h-[61px]"}`}
+          ${dragHeight != null ? "" : "transition-[max-height] duration-300"}`}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-          {/* Same brand markup as SiteHeader.astro, without the subtitle; change both together. */}
-          <a href="/" className="flex items-center gap-2.5 rounded-md outline-offset-4">
-            <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
-              <rect width="32" height="32" rx="8" fill="var(--accent)" />
-              <path
-                d="M4 19c3 0 3-2.5 6-2.5s3 2.5 6 2.5 3-2.5 6-2.5 3 2.5 6 2.5"
-                fill="none"
-                stroke="var(--accent-ink)"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-              />
-              <path
-                d="M4 24.5c3 0 3-2.5 6-2.5s3 2.5 6 2.5 3-2.5 6-2.5 3 2.5 6 2.5"
-                fill="none"
-                stroke="var(--accent-ink)"
-                strokeOpacity=".55"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-              />
-              <circle cx="22" cy="10" r="3.2" fill="var(--accent-ink)" />
-            </svg>
-            <span className="leading-tight">
-              <span className="block text-[15px] font-semibold tracking-tight">Coastal Flood Risk Map</span>
-            </span>
-          </a>
-          <nav aria-label="Main" className="flex items-center gap-0.5 text-sm">
-            <a href="/science" className="rounded-md px-2 py-1 text-muted hover:bg-panel-2 hover:text-ink">
-              Science
-            </a>
-            <a href={DATA_URL} target="_blank" rel="noopener noreferrer" className="rounded-md px-2 py-1 text-muted hover:bg-panel-2 hover:text-ink">
-              Data
-            </a>
-            <button
-              type="button"
-              className="ml-1 rounded-md p-1 text-muted hover:bg-panel-2 md:hidden"
-              aria-expanded={sheetOpen}
-              aria-controls="panel-body"
-              onClick={() => setSheetOpen((v) => !v)}
-            >
-              <span className="sr-only">{sheetOpen ? "Collapse panel" : "Expand panel"}</span>
-              <svg viewBox="0 0 20 20" className={`h-5 w-5 transition ${sheetOpen ? "" : "rotate-180"}`} aria-hidden="true">
-                <path d="m5 8 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        {/* Sheet header: on mobile, drag it to resize the sheet. */}
+        <div
+          ref={headerRef}
+          className="shrink-0 border-b border-line max-md:cursor-grab max-md:touch-none max-md:select-none"
+          onPointerDown={onSheetPointerDown}
+          onClickCapture={(e) => {
+            if (!didDrag.current) return;
+            didDrag.current = false;
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+        >
+          <div aria-hidden="true" className="flex justify-center pt-2 md:hidden">
+            <span className="h-1 w-10 rounded-full bg-line" />
+          </div>
+          <div className="flex items-center justify-between gap-2 px-4 pt-2 pb-3 md:pt-3">
+            {/* Same brand markup as SiteHeader.astro, without the subtitle; change both together. */}
+            <a href="/" className="flex items-center gap-2.5 rounded-md outline-offset-4">
+              <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
+                <rect width="32" height="32" rx="8" fill="var(--accent)" />
+                <path
+                  d="M4 19c3 0 3-2.5 6-2.5s3 2.5 6 2.5 3-2.5 6-2.5 3 2.5 6 2.5"
+                  fill="none"
+                  stroke="var(--accent-ink)"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M4 24.5c3 0 3-2.5 6-2.5s3 2.5 6 2.5 3-2.5 6-2.5 3 2.5 6 2.5"
+                  fill="none"
+                  stroke="var(--accent-ink)"
+                  strokeOpacity=".55"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+                <circle cx="22" cy="10" r="3.2" fill="var(--accent-ink)" />
               </svg>
-            </button>
-          </nav>
+              <span className="leading-tight">
+                <span className="block text-[15px] font-semibold tracking-tight">Coastal Flood Risk Map</span>
+              </span>
+            </a>
+            <nav aria-label="Main" className="flex items-center gap-0.5 text-sm">
+              <a href="/science" className="rounded-md px-2 py-1 text-muted hover:bg-panel-2 hover:text-ink">
+                Science
+              </a>
+              <button
+                ref={searchBtnRef}
+                type="button"
+                aria-label="Search an address or place"
+                aria-expanded={searchOpen}
+                aria-controls="place-search-row"
+                onClick={() => {
+                  // The results list would be clipped by a collapsed sheet.
+                  if (!searchOpen) setSnap((v) => (v === "collapsed" ? "open" : v));
+                  setSearchOpen((v) => !v);
+                }}
+                className={`rounded-md p-1.5 hover:bg-panel-2 hover:text-ink ${searchOpen ? "bg-panel-2 text-ink" : "text-muted"}`}
+              >
+                <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
+                  <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+              </button>
+            </nav>
+          </div>
+          {searchOpen ? (
+            // Not part of the drag zone: pressing in the field selects text, it doesn't move the sheet.
+            <div
+              id="place-search-row"
+              className="px-4 pb-3 max-md:cursor-auto max-md:touch-auto max-md:select-text"
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <Search
+                autoFocus
+                onClose={() => {
+                  setSearchOpen(false);
+                  searchBtnRef.current?.focus();
+                }}
+                onPick={({ lon, lat, bbox }) => {
+                  const m = mapA.current;
+                  if (!m) return;
+                  if (bbox && bbox[2] - bbox[0] > 0.002) m.fitBounds(bbox, { maxZoom: 15, padding: 40, duration: 1200 });
+                  else m.flyTo({ center: [lon, lat], zoom: 15, duration: 1200 });
+                  setProbe({ lon, lat });
+                  setSearchOpen(false);
+                }}
+              />
+            </div>
+          ) : null}
         </div>
 
-        <div id="panel-body" className="flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 pt-4 pb-6">
-          <BasemapControls />
+        <div ref={bodyRef} id="panel-body" className="flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 pt-4 pb-6">
+          {/* Tighter gap below the first section on mobile (overrides the parent's space-y-6). */}
+          <div className="max-md:mb-3">
+            <BasemapControls />
+          </div>
 
-          <Search
-            onPick={({ lon, lat, bbox }) => {
-              const m = mapA.current;
-              if (!m) return;
-              if (bbox && bbox[2] - bbox[0] > 0.002) m.fitBounds(bbox, { maxZoom: 15, padding: 40, duration: 1200 });
-              else m.flyTo({ center: [lon, lat], zoom: 15, duration: 1200 });
-              setProbe({ lon, lat });
-            }}
-          />
-
-          <ScenarioControls
-            title={s.compare ? "Scenario A (left)" : undefined}
-            slr={s.slr}
-            storm={s.storm}
-            units={s.units}
-            onChange={(p) => s.set(p)}
-          />
+          <div ref={scenarioRef}>
+            <ScenarioControls
+              title={s.compare ? "Scenario A (left)" : undefined}
+              slr={s.slr}
+              storm={s.storm}
+              units={s.units}
+              onChange={(p) => s.set(p)}
+            />
+          </div>
 
           <div className="-mx-2 space-y-4">
             <Toggle checked={s.compare} onChange={(v) => s.set({ compare: v })} label="Compare two scenarios" />

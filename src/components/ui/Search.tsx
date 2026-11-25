@@ -3,7 +3,16 @@ import { useRef, useState } from "react";
 type Result = { display_name: string; lat: string; lon: string; boundingbox: [string, string, string, string] };
 
 /** Address / place search via OpenStreetMap Nominatim, restricted to California. Fires on submit only (usage policy). */
-export function Search({ onPick }: { onPick: (r: { lon: number; lat: number; bbox?: [number, number, number, number] }) => void }) {
+export function Search({
+  onPick,
+  onClose,
+  autoFocus,
+}: {
+  onPick: (r: { lon: number; lat: number; bbox?: [number, number, number, number] }) => void;
+  /** Called on Escape. */
+  onClose?: () => void;
+  autoFocus?: boolean;
+}) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Result[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -64,6 +73,13 @@ export function Search({ onPick }: { onPick: (r: { lon: number; lat: number; bbo
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search an address or place"
           autoComplete="off"
+          autoFocus={autoFocus}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && onClose) {
+              e.preventDefault();
+              onClose();
+            }
+          }}
           className="w-full rounded-lg border border-line bg-panel py-2 pl-9 pr-16 text-sm placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
         />
         <button
