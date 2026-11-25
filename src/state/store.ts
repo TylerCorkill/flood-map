@@ -8,8 +8,6 @@ export type Basemap = "flat" | "topo" | "satellite";
 export type Theme = "light" | "dark";
 /** "system" until the user picks light or dark; resolves to a Theme. */
 export type ThemeMode = "system" | Theme;
-/** How locations are shown and shared: HexHash (default) or latitude/longitude. */
-export type Coords = "hash" | "latlon";
 
 const THEME_KEY = "coastal-hazard-theme";
 
@@ -45,7 +43,6 @@ export type MapState = {
   /** Resolved from themeMode; read this to style the map and UI. */
   theme: Theme;
   units: Units;
-  coords: Coords;
   view: View;
   /** The clicked or searched point whose flood risk the panel shows; written to the URL as `p`. */
   probe: Point | null;
@@ -70,7 +67,6 @@ const DEFAULTS: MapState = {
   themeMode: "system",
   theme: "light",
   units: "m",
-  coords: "hash",
   view: DEFAULT_VIEW,
   probe: null,
 };
@@ -93,7 +89,7 @@ function num(v: string | null, ok: (n: number) => boolean, fallback: number) {
 /** HexHash of a point at full precision (9 chars, ~30 cm). */
 export const hashOf = (lat: number, lon: number) => hh.encode(lat, lon, hh.MAX_LEVEL);
 
-/** Map center from `h` (a HexHash), else from `lat`/`lon` (legacy links and `loc=ll`). */
+/** Map center from `h` (a HexHash), else from `lat`/`lon` (older links). */
 function centerFrom(p: URLSearchParams): Pick<View, "lat" | "lon"> {
   const h = p.get("h");
   if (h && hh.isValid(h)) {
@@ -106,22 +102,15 @@ function centerFrom(p: URLSearchParams): Pick<View, "lat" | "lon"> {
   };
 }
 
-/** Selected point from `p`: a HexHash, or `lat,lon`. */
+/** Selected point from `p`, a HexHash. */
 function pointFrom(p: URLSearchParams): Point | null {
   const v = p.get("p");
-  if (!v) return null;
-  if (v.includes(",")) {
-    const [lat, lon] = v.split(",").map(Number);
-    return Number.isFinite(lat) && Number.isFinite(lon) && lat > -85 && lat < 85 && lon > -180 && lon < 180
-      ? { lat, lon }
-      : null;
-  }
-  if (!hh.isValid(v)) return null;
+  if (!v || !hh.isValid(v)) return null;
   const [lat, lon] = hh.center(v);
   return lat > -85 && lat < 85 ? { lat, lon } : null;
 }
 
-/** Parse shareable URL params: the center (`h` or `lat`/`lon`), the selected point (`p`) and the `s` state code, else the older one-param-per-setting form. */
+/** Parse shareable URL params: the center (`h`, or `lat`/`lon` from older links), the selected point (`p`) and the `s` state code, else the older one-param-per-setting form. */
 export function fromSearch(search: string): MapState {
   const p = new URLSearchParams(search);
   const code = p.get("s");
@@ -162,7 +151,6 @@ function fromLegacy(p: URLSearchParams): Omit<MapState, "probe"> {
     themeMode,
     theme: resolveTheme(themeMode),
     units: p.get("u") === "ft" ? "ft" : "m",
-    coords: p.get("loc") === "ll" ? "latlon" : "hash",
     view: {
       ...centerFrom(p),
       zoom: num(p.get("z"), (n) => n >= 0 && n <= 22, DEFAULTS.view.zoom),
@@ -172,20 +160,11 @@ function fromLegacy(p: URLSearchParams): Omit<MapState, "probe"> {
 
 export function toSearch(s: MapState): string {
   const p = new URLSearchParams();
-  if (s.coords === "hash") {
-    p.set("h", hashOf(s.view.lat, s.view.lon));
-  } else {
-    p.set("lat", s.view.lat.toFixed(5));
-    p.set("lon", s.view.lon.toFixed(5));
-  }
-  // Everything but the center, as one fixed-length code (src/lib/statehash.ts).
+  p.set("h", hashOf(s.view.lat, s.view.lon));
+  // Everything but the locations, as one fixed-length code (src/lib/statehash.ts).
   p.set("s", encodeState({ ...s, zoom: s.view.zoom }));
-  if (s.probe) {
-    const { lat, lon } = s.probe;
-    p.set("p", s.coords === "hash" ? hashOf(lat, lon) : `${lat.toFixed(5)},${lon.toFixed(5)}`);
-  }
-  // Commas are legal in a query string; keep `p=lat,lon` readable.
-  return p.toString().replaceAll("%2C", ",");
+  if (s.probe) p.set("p", hashOf(s.probe.lat, s.probe.lon));
+  return p.toString();
 }
 
 export const useMapStore = create<MapState & Actions>()((set) => ({

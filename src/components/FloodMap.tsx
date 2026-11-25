@@ -8,6 +8,7 @@ import { ScenarioControls } from "@/components/ui/ScenarioControls";
 import { BasemapControls, LayerControls } from "@/components/ui/LayerControls";
 import { Search } from "@/components/ui/Search";
 import { ProbeCard } from "@/components/ui/ProbeCard";
+import { LinkDetails } from "@/components/ui/LinkDetails";
 import { useMapStore, type Point } from "@/state/store";
 import { slrLabel, stormInfo } from "@/lib/scenarios";
 
@@ -75,6 +76,7 @@ export default function FloodMap() {
   const [headerHeight, setHeaderHeight] = useState(73);
   const [openHeight, setOpenHeight] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   // Bumped whenever a map instance is (re)created so effects that attach to maps re-run.
   const [mapGen, setMapGen] = useState(0);
   const mapA = useRef<MLMap | null>(null);
@@ -448,7 +450,6 @@ export default function FloodMap() {
               lon={probe.lon}
               lat={probe.lat}
               units={s.units}
-              coords={s.coords}
               current={{ slr: s.slr, storm: s.storm }}
               onPick={(slr, storm) => s.set({ slr, storm })}
               onClose={() => setProbe(null)}
@@ -466,16 +467,32 @@ export default function FloodMap() {
           <LayerControls />
 
           <div className="space-y-2 border-t border-line pt-4 text-[11px] leading-relaxed text-muted">
-            <button
-              type="button"
-              onClick={share}
-              className="flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-panel-2"
-            >
-              <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" aria-hidden="true">
-                <path d="M8 12 12 8M7 9.5 5.2 11.3a2.8 2.8 0 0 0 4 4L11 13.5M13 10.5l1.8-1.8a2.8 2.8 0 0 0-4-4L9 6.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-              </svg>
-              <span aria-live="polite">{copied ? "Link copied" : "Copy link to this view"}</span>
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={share}
+                className="flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-panel-2"
+              >
+                <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" aria-hidden="true">
+                  <path d="M8 12 12 8M7 9.5 5.2 11.3a2.8 2.8 0 0 0 4 4L11 13.5M13 10.5l1.8-1.8a2.8 2.8 0 0 0-4-4L9 6.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
+                <span aria-live="polite">{copied ? "Link copied" : "Copy link to this view"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDetailsOpen(true)}
+                aria-haspopup="dialog"
+                className="flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-panel-2"
+              >
+                <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" aria-hidden="true">
+                  <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                  <path d="M10 9v5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                  <circle cx="10" cy="6.3" r="1" fill="currentColor" />
+                </svg>
+                Link details
+              </button>
+            </div>
+            <LinkDetails state={s} open={detailsOpen} onClose={() => setDetailsOpen(false)} />
             <p>
               Statewide USGS CoSMoS flood projections (Dec 2025 merge), excluding the Channel Islands. Depth, duration,
               waves and currents are published by county; see{" "}
