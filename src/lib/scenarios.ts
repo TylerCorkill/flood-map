@@ -57,3 +57,9 @@ export const layerId = (p: ProductKey, slr: number, storm: number) =>
 
 // California SLR Guidance 2024 (OPC): 3 to 6.6 ft projected by 2100 across scenarios.
 export const GUIDANCE_2100_FT: [number, number] = [3, 6.6];
+
+/** True when an SLR step falls within the 2100 guidance range (rounded to step resolution). */
+export function inGuidance(cm: number) {
+  const ft = cmToFt(cm);
+  return ft >= GUIDANCE_2100_FT[0] && ft <= GUIDANCE_2100_FT[1] + 0.05;
+}

@@ -5,6 +5,7 @@ import type { Map as MLMap } from "maplibre-gl";
 import MapCanvas from "@/components/map/MapCanvas";
 import { DATA_URL } from "@/lib/links";
 import { ScenarioControls } from "@/components/ui/ScenarioControls";
+import { ScenarioStepper } from "@/components/ui/ScenarioStepper";
 import { BasemapControls, LayerControls } from "@/components/ui/LayerControls";
 import { Search } from "@/components/ui/Search";
 import { ProbeCard } from "@/components/ui/ProbeCard";
@@ -15,13 +16,16 @@ import { slrLabel, stormInfo } from "@/lib/scenarios";
 const COMPARE_ACCENT = "#9333ea";
 
 /**
- * Mobile bottom-sheet snap points. `collapsed` shows only the header; `open` (the
- * initial state) ends just below the storm controls, measured at runtime; `full` is 92dvh.
+ * Mobile bottom-sheet snap points. `collapsed` shows the title/search rows down to the
+ * divider, which sits flush with the screen's bottom edge; `open` (the initial state) ends just
+ * below the map settings under the one-line scenario controls (on desktop, below the storm
+ * controls), measured at runtime; `full` is 92dvh.
  */
 type Snap = "collapsed" | "open" | "full";
 const SNAP_ORDER: Snap[] = ["collapsed", "open", "full"];
 const SNAP_VH: Record<Exclude<Snap, "collapsed">, number> = { open: 70, full: 92 }; // `open` is the fallback before measuring
 const OPEN_GAP = 16; // px of panel shown below the storm controls in the `open` state
+const DIVIDER_PX = 1; // the line between the title/search rows and the mobile scenario controls
 const DRAG_THRESHOLD = 6; // px before a press on the header becomes a drag
 const FLICK_VELOCITY = 0.5; // px/ms
 
@@ -93,26 +97,37 @@ export default function FloodMap() {
   // threshold to resize, release to snap. Taps below the threshold stay clicks.
   const asideRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
+  const headerTopRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const scenarioRef = useRef<HTMLDivElement>(null);
+  const basemapRef = useRef<HTMLDivElement>(null);
   const didDrag = useRef(false);
 
-  // Measure the header (collapsed height) and the distance from the sheet's top to the
-  // bottom of the primary scenario controls (open height). Re-measured on any resize.
+  // Measure the collapsed height (the sheet's top down to and including the divider under
+  // the title/search rows, so the divider sits flush with the screen's bottom edge) and the
+  // distance from the sheet's top to the bottom of the primary scenario controls (open
+  // height). On mobile those controls are hidden (the one-line ScenarioStepper below the
+  // divider replaces them), so measure to the map settings instead. Re-measured on any resize.
   useLayoutEffect(() => {
     const header = headerRef.current;
+    const top = headerTopRef.current;
     const body = bodyRef.current;
     const scenario = scenarioRef.current;
+    const basemap = basemapRef.current;
     const aside = asideRef.current;
-    if (!header || !body || !scenario || !aside) return;
+    if (!header || !top || !body || !scenario || !basemap || !aside) return;
     const measure = () => {
-      setHeaderHeight(header.offsetHeight);
-      const bottom = scenario.getBoundingClientRect().bottom - aside.getBoundingClientRect().top + body.scrollTop;
+      const asideTop = aside.getBoundingClientRect().top;
+      setHeaderHeight(Math.round(top.getBoundingClientRect().bottom - asideTop + DIVIDER_PX));
+      const end = scenario.offsetParent ? scenario : basemap;
+      const bottom = end.getBoundingClientRect().bottom - asideTop + body.scrollTop;
       setOpenHeight(Math.round(bottom + OPEN_GAP));
     };
     const ro = new ResizeObserver(measure);
     ro.observe(header);
+    ro.observe(top);
     ro.observe(scenario);
+    ro.observe(basemap);
     window.addEventListener("resize", measure);
     return () => {
       ro.disconnect();
@@ -325,7 +340,7 @@ export default function FloodMap() {
         {/* Sheet header: on mobile, drag it to resize the sheet. */}
         <div
           ref={headerRef}
-          className="shrink-0 border-b border-line max-md:cursor-grab max-md:touch-none max-md:select-none"
+          className="shrink-0 border-line max-md:cursor-grab md:border-b max-md:touch-none max-md:select-none"
           onPointerDown={onSheetPointerDown}
           onClickCapture={(e) => {
             if (!didDrag.current) return;
@@ -334,92 +349,117 @@ export default function FloodMap() {
             e.stopPropagation();
           }}
         >
-          <div aria-hidden="true" className="flex justify-center pt-2 md:hidden">
-            <span className="h-1 w-10 rounded-full bg-line" />
-          </div>
-          <div className="flex items-center justify-between gap-2 px-4 pt-2 pb-3 md:pt-3">
-            {/* Same brand markup as SiteHeader.astro, without the subtitle; change both together. */}
-            <a href="/" className="flex items-center gap-2.5 rounded-md outline-offset-4">
-              <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
-                <rect width="32" height="32" rx="8" fill="var(--accent)" />
-                <path
-                  d="M4 19c3 0 3-2.5 6-2.5s3 2.5 6 2.5 3-2.5 6-2.5 3 2.5 6 2.5"
-                  fill="none"
-                  stroke="var(--accent-ink)"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M4 24.5c3 0 3-2.5 6-2.5s3 2.5 6 2.5 3-2.5 6-2.5 3 2.5 6 2.5"
-                  fill="none"
-                  stroke="var(--accent-ink)"
-                  strokeOpacity=".55"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-                <circle cx="22" cy="10" r="3.2" fill="var(--accent-ink)" />
-              </svg>
-              <span className="leading-tight">
-                <span className="block text-[15px] font-semibold tracking-tight">Coastal Flood Risk Map</span>
-              </span>
-            </a>
-            <nav aria-label="Main" className="flex items-center gap-0.5 text-sm">
-              <a href="/science" className="rounded-md px-2 py-1 text-muted hover:bg-panel-2 hover:text-ink">
-                Science
-              </a>
-              <button
-                ref={searchBtnRef}
-                type="button"
-                aria-label="Search an address or place"
-                aria-expanded={searchOpen}
-                aria-controls="place-search-row"
-                onClick={() => {
-                  // The results list would be clipped by a collapsed sheet.
-                  if (!searchOpen) setSnap((v) => (v === "collapsed" ? "open" : v));
-                  setSearchOpen((v) => !v);
-                }}
-                className={`rounded-md p-1.5 hover:bg-panel-2 hover:text-ink ${searchOpen ? "bg-panel-2 text-ink" : "text-muted"}`}
-              >
-                <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
-                  <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-                  <path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                </svg>
-              </button>
-            </nav>
-          </div>
-          {searchOpen ? (
-            // Not part of the drag zone: pressing in the field selects text, it doesn't move the sheet.
-            <div
-              id="place-search-row"
-              className="px-4 pb-3 max-md:cursor-auto max-md:touch-auto max-md:select-text"
-              onPointerDown={(e) => e.stopPropagation()}
-            >
-              <Search
-                autoFocus
-                onClose={() => {
-                  setSearchOpen(false);
-                  searchBtnRef.current?.focus();
-                }}
-                onPick={({ lon, lat, bbox }) => {
-                  const m = mapA.current;
-                  if (!m) return;
-                  if (bbox && bbox[2] - bbox[0] > 0.002) m.fitBounds(bbox, { maxZoom: 15, padding: 40, duration: 1200 });
-                  else m.flyTo({ center: [lon, lat], zoom: 15, duration: 1200 });
-                  setProbe({ lon, lat });
-                  setSearchOpen(false);
-                }}
-              />
+          {/* Everything above the divider: the collapsed sheet shows exactly this. */}
+          <div ref={headerTopRef}>
+            <div aria-hidden="true" className="flex justify-center pt-2 md:hidden">
+              <span className="h-1 w-10 rounded-full bg-line" />
             </div>
-          ) : null}
+            <div className="flex items-center justify-between gap-2 px-4 pt-2 pb-3 md:pt-3">
+              {/* Same brand markup as SiteHeader.astro, without the subtitle; change both together. */}
+              <a href="/" className="flex items-center gap-2.5 rounded-md outline-offset-4">
+                <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
+                  <rect width="32" height="32" rx="8" fill="var(--accent)" />
+                  <path
+                    d="M4 19c3 0 3-2.5 6-2.5s3 2.5 6 2.5 3-2.5 6-2.5 3 2.5 6 2.5"
+                    fill="none"
+                    stroke="var(--accent-ink)"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M4 24.5c3 0 3-2.5 6-2.5s3 2.5 6 2.5 3-2.5 6-2.5 3 2.5 6 2.5"
+                    fill="none"
+                    stroke="var(--accent-ink)"
+                    strokeOpacity=".55"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="22" cy="10" r="3.2" fill="var(--accent-ink)" />
+                </svg>
+                <span className="leading-tight">
+                  <span className="block text-[15px] font-semibold tracking-tight">Coastal Flood Risk Map</span>
+                </span>
+              </a>
+              <nav aria-label="Main" className="flex items-center gap-0.5 text-sm">
+                <a href="/science" className="rounded-md px-2 py-1 text-muted hover:bg-panel-2 hover:text-ink">
+                  Science
+                </a>
+                <button
+                  ref={searchBtnRef}
+                  type="button"
+                  aria-label="Search an address or place"
+                  aria-expanded={searchOpen}
+                  aria-controls="place-search-row"
+                  onClick={() => {
+                    // The results list would be clipped by a collapsed sheet.
+                    if (!searchOpen) setSnap((v) => (v === "collapsed" ? "open" : v));
+                    setSearchOpen((v) => !v);
+                  }}
+                  className={`rounded-md p-1.5 hover:bg-panel-2 hover:text-ink ${searchOpen ? "bg-panel-2 text-ink" : "text-muted"}`}
+                >
+                  <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
+                    <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                    <path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  </svg>
+                </button>
+              </nav>
+            </div>
+            {searchOpen ? (
+              // Not part of the drag zone: pressing in the field selects text, it doesn't move the sheet.
+              <div
+                id="place-search-row"
+                className="px-4 pb-3 max-md:cursor-auto max-md:touch-auto max-md:select-text"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <Search
+                  autoFocus
+                  onClose={() => {
+                    setSearchOpen(false);
+                    searchBtnRef.current?.focus();
+                  }}
+                  onPick={({ lon, lat, bbox }) => {
+                    const m = mapA.current;
+                    if (!m) return;
+                    if (bbox && bbox[2] - bbox[0] > 0.002) m.fitBounds(bbox, { maxZoom: 15, padding: 40, duration: 1200 });
+                    else m.flyTo({ center: [lon, lat], zoom: 15, duration: 1200 });
+                    setProbe({ lon, lat });
+                    setSearchOpen(false);
+                  }}
+                />
+              </div>
+            ) : null}
+          </div>
+          {/* Mobile only: one-line scenario controls below the divider. Part of the header, so
+              they don't scroll with the body and can be dragged; hidden when collapsed. */}
+          <div className="space-y-2 border-t border-line px-4 pt-4 md:hidden">
+            <ScenarioStepper
+              tag={s.compare ? "A" : undefined}
+              slr={s.slr}
+              storm={s.storm}
+              units={s.units}
+              onChange={(p) => s.set(p)}
+            />
+            {s.compare ? (
+              <ScenarioStepper
+                tag="B"
+                slr={s.cslr}
+                storm={s.cstorm}
+                units={s.units}
+                accent={COMPARE_ACCENT}
+                onChange={(p) => s.set({ cslr: p.slr ?? s.cslr, cstorm: p.storm ?? s.cstorm })}
+              />
+            ) : null}
+          </div>
         </div>
 
-        <div ref={bodyRef} id="panel-body" className="flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 pt-4 pb-6">
+        <div ref={bodyRef} id="panel-body" className="flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 pt-2 pb-6 md:pt-4">
           {/* Tighter gap below the first section on mobile (overrides the parent's space-y-6). */}
-          <div className="max-md:mb-3">
+          <div ref={basemapRef} className="max-md:mb-3">
             <BasemapControls />
           </div>
 
-          <div ref={scenarioRef}>
+          {/* Desktop only; mobile uses the ScenarioStepper in the header. */}
+          <div ref={scenarioRef} className="max-md:hidden">
             <ScenarioControls
               title={s.compare ? "Scenario A (left)" : undefined}
               slr={s.slr}
@@ -432,7 +472,7 @@ export default function FloodMap() {
           <div className="-mx-2 space-y-4">
             <Toggle checked={s.compare} onChange={(v) => s.set({ compare: v })} label="Compare two scenarios" />
             {s.compare ? (
-              <div className="mx-2 rounded-xl border border-line p-3">
+              <div className="mx-2 rounded-xl border border-line p-3 max-md:hidden">
                 <ScenarioControls
                   title="Scenario B (right)"
                   slr={s.cslr}

@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { GUIDANCE_2100_FT, SLR_STEPS, STORMS, cmToFt, slrLabel, stormInfo, type Units } from "@/lib/scenarios";
+import { GUIDANCE_2100_FT, SLR_STEPS, STORMS, cmToFt, inGuidance, slrLabel, stormInfo, type Units } from "@/lib/scenarios";
 
 type Props = {
   slr: number;
@@ -14,12 +14,8 @@ export function ScenarioControls({ slr, storm, units, onChange, title, accent = 
   const id = useId();
   const idx = SLR_STEPS.indexOf(slr as (typeof SLR_STEPS)[number]);
   const pct = (i: number) => (i / (SLR_STEPS.length - 1)) * 100;
-  // Guidance band: steps whose ft value falls within the 2100 projection range (rounded to step resolution).
-  const inGuide = (cm: number) => {
-    const ft = cmToFt(cm);
-    return ft >= GUIDANCE_2100_FT[0] && ft <= GUIDANCE_2100_FT[1] + 0.05;
-  };
-  const guideIdx = SLR_STEPS.map((s, i) => (inGuide(s) ? i : -1)).filter((i) => i >= 0);
+  // Guidance band: steps whose ft value falls within the 2100 projection range.
+  const guideIdx = SLR_STEPS.map((s, i) => (inGuidance(s) ? i : -1)).filter((i) => i >= 0);
   const g0 = guideIdx[0];
   const g1 = guideIdx[guideIdx.length - 1];
 
