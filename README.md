@@ -6,7 +6,7 @@ An interactive coastal flood risk map for California. It is built on the **state
 - **Layers**: flood extent, flood-prone low-lying areas, and the uncertainty range (min/max flooding).
 - **Point outlook**: click anywhere to see which of the 32 scenarios flood that spot, read straight from the vector tiles.
 - **Compare**: a swipe view between two scenarios.
-- **Other features**: address search (Nominatim), flat, topographic (hillshade and contours) and satellite basemaps, a light/dark mode that themes both the map and the controls, ft/m units, shareable URLs that give locations as a [HexHash](https://github.com/TylerCorkill/hexhash) (a hexagonal geohash; **Link details** shows the coordinates), and a mobile bottom-sheet layout.
+- **Other features**: address search with suggestions as you type ([Photon](https://photon.komoot.io), OpenStreetMap data), flat, topographic (hillshade and contours) and satellite basemaps, a light/dark mode that themes both the map and the controls, ft/m units, shareable URLs that give locations as a [HexHash](https://github.com/TylerCorkill/hexhash) (a hexagonal geohash; **Link details** shows the coordinates), and a mobile bottom-sheet layout.
 - **Pages**: `/science` explains how the projections are made.
 
 Stack: Astro 7 (static output) with React 19 for the map, Tailwind 4, MapLibre GL 6 with PMTiles, and Zustand. The build is plain static files in `dist/`, and there is no tile server: the browser reads only the tiles it needs from static `.pmtiles` files using HTTP range requests.

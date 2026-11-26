@@ -16,7 +16,7 @@ import { slrLabel, stormInfo } from "@/lib/scenarios";
 const COMPARE_ACCENT = "#9333ea";
 
 /**
- * Mobile bottom-sheet snap points. `collapsed` shows the title/search rows down to the
+ * Mobile bottom-sheet snap points. `collapsed` shows the title row down to the
  * divider, which sits flush with the screen's bottom edge; `open` (the initial state) ends just
  * below the map settings under the one-line scenario controls (on desktop, below the storm
  * controls), measured at runtime; `full` is 92dvh.
@@ -25,7 +25,7 @@ type Snap = "collapsed" | "open" | "full";
 const SNAP_ORDER: Snap[] = ["collapsed", "open", "full"];
 const SNAP_VH: Record<Exclude<Snap, "collapsed">, number> = { open: 70, full: 92 }; // `open` is the fallback before measuring
 const OPEN_GAP = 16; // px of panel shown below the storm controls in the `open` state
-const DIVIDER_PX = 1; // the line between the title/search rows and the mobile scenario controls
+const DIVIDER_PX = 1; // the line between the title row and the mobile scenario controls
 const DRAG_THRESHOLD = 6; // px before a press on the header becomes a drag
 const FLICK_VELOCITY = 0.5; // px/ms
 
@@ -74,8 +74,6 @@ export default function FloodMap() {
   const setProbe = useCallback((probe: Point | null) => useMapStore.getState().set({ probe }), []);
   const [split, setSplit] = useState(50);
   const [snap, setSnap] = useState<Snap>("open");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const searchBtnRef = useRef<HTMLButtonElement>(null);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const [headerHeight, setHeaderHeight] = useState(73);
   const [openHeight, setOpenHeight] = useState<number | null>(null);
@@ -104,7 +102,7 @@ export default function FloodMap() {
   const didDrag = useRef(false);
 
   // Measure the collapsed height (the sheet's top down to and including the divider under
-  // the title/search rows, so the divider sits flush with the screen's bottom edge) and the
+  // the title row, so the divider sits flush with the screen's bottom edge) and the
   // distance from the sheet's top to the bottom of the primary scenario controls (open
   // height). On mobile those controls are hidden (the one-line ScenarioStepper below the
   // divider replaces them), so measure to the map settings instead. Re-measured on any resize.
@@ -279,14 +277,14 @@ export default function FloodMap() {
             style={{ clipPath: `inset(0 0 0 ${split}%)` }}
           />
           <div
-            className="pointer-events-none absolute top-3 z-10 -translate-x-full pr-3 max-md:hidden"
+            className="pointer-events-none absolute top-16 z-10 -translate-x-full pr-3 max-md:hidden"
             style={{ left: `${split}%` }}
           >
             <span className="block whitespace-nowrap rounded-full bg-panel/90 px-3 py-1 text-xs font-medium shadow-sm ring-1 ring-line backdrop-blur">
               <b className="text-accent">A</b> · {scenarioText(s.slr, s.storm)}
             </span>
           </div>
-          <div className="pointer-events-none absolute top-3 z-10 pl-3" style={{ left: `${split}%` }}>
+          <div className="pointer-events-none absolute top-16 z-10 pl-3" style={{ left: `${split}%` }}>
             <span className="block whitespace-nowrap rounded-full bg-panel/90 px-3 py-1 text-xs font-medium shadow-sm ring-1 ring-line backdrop-blur">
               <b style={{ color: COMPARE_ACCENT }}>B</b> · {scenarioText(s.cslr, s.cstorm)}
             </span>
@@ -315,6 +313,20 @@ export default function FloodMap() {
           </div>
         </>
       ) : null}
+
+      {/* Place search: across the top on mobile; top of the page, right of the panel, on desktop. */}
+      <div className="absolute top-3 right-4 left-4 z-30 md:right-auto md:left-[calc(372px+1.5rem)] md:w-[min(360px,calc(100%-372px-2.25rem))]">
+        <Search
+          onPick={({ lon, lat, bbox }) => {
+            const m = mapA.current;
+            if (!m) return;
+            if (bbox && bbox[2] - bbox[0] > 0.002) m.fitBounds(bbox, { maxZoom: 15, padding: 40, duration: 1200 });
+            else m.flyTo({ center: [lon, lat], zoom: 15, duration: 1200 });
+            setProbe({ lon, lat });
+            setSnap((v) => (v === "collapsed" ? "open" : v));
+          }}
+        />
+      </div>
 
       {/* Control panel: floating sidebar on desktop, bottom sheet on mobile */}
       <aside
@@ -384,50 +396,8 @@ export default function FloodMap() {
                 <a href="/science" className="rounded-md px-2 py-1 text-muted hover:bg-panel-2 hover:text-ink">
                   Science
                 </a>
-                <button
-                  ref={searchBtnRef}
-                  type="button"
-                  aria-label="Search an address or place"
-                  aria-expanded={searchOpen}
-                  aria-controls="place-search-row"
-                  onClick={() => {
-                    // The results list would be clipped by a collapsed sheet.
-                    if (!searchOpen) setSnap((v) => (v === "collapsed" ? "open" : v));
-                    setSearchOpen((v) => !v);
-                  }}
-                  className={`rounded-md p-1.5 hover:bg-panel-2 hover:text-ink ${searchOpen ? "bg-panel-2 text-ink" : "text-muted"}`}
-                >
-                  <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
-                    <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-                    <path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                  </svg>
-                </button>
               </nav>
             </div>
-            {searchOpen ? (
-              // Not part of the drag zone: pressing in the field selects text, it doesn't move the sheet.
-              <div
-                id="place-search-row"
-                className="px-4 pb-3 max-md:cursor-auto max-md:touch-auto max-md:select-text"
-                onPointerDown={(e) => e.stopPropagation()}
-              >
-                <Search
-                  autoFocus
-                  onClose={() => {
-                    setSearchOpen(false);
-                    searchBtnRef.current?.focus();
-                  }}
-                  onPick={({ lon, lat, bbox }) => {
-                    const m = mapA.current;
-                    if (!m) return;
-                    if (bbox && bbox[2] - bbox[0] > 0.002) m.fitBounds(bbox, { maxZoom: 15, padding: 40, duration: 1200 });
-                    else m.flyTo({ center: [lon, lat], zoom: 15, duration: 1200 });
-                    setProbe({ lon, lat });
-                    setSearchOpen(false);
-                  }}
-                />
-              </div>
-            ) : null}
           </div>
           {/* Mobile only: one-line scenario controls below the divider. Part of the header, so
               they don't scroll with the body and can be dragged; hidden when collapsed. */}
