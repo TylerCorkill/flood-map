@@ -1,0 +1,11 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      # Every night at 3am Pacific (follows PST/PDT).
+      interval: "cron"
+      cronjob: "0 3 * * *"
+      timezone: "America/Los_Angeles"
+    labels:
+      - "dependabot"
