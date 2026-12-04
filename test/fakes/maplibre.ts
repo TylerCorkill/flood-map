@@ -132,6 +132,7 @@ const SPIED = [
   "getCanvas",
   "queryRenderedFeatures",
   "triggerRepaint",
+  "refreshTiles",
 ] as const;
 
 export class FakeMap {
@@ -484,6 +485,9 @@ export class FakeMap {
   }
 
   triggerRepaint() {}
+
+  /** Records the call; there are no tiles to reload. */
+  refreshTiles() {}
 }
 
 /** Fake `maplibregl.Marker`: records its position and the map it was added to. */

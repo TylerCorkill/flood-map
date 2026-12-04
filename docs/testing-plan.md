@@ -43,6 +43,14 @@ Rules:
 - `/* v8 ignore */` is allowed only for code that cannot run in a test environment. Each one needs a comment that says why, and they are listed in this file. Coverage should come from tests, not from ignoring lines.
 - Coverage that comes only from e2e tests does not count toward the number. Unit coverage alone must reach 100%.
 
+### v8 ignore exceptions
+
+None. Phase 3 reached 100% lines, branches, functions and statements without any `/* v8 ignore */`, and `vitest.config.ts` now enforces 100 for all four. Add each future exception here with its file, line and the reason the code cannot run in a test environment.
+
+A few unreachable guards were replaced instead of ignored, with no change in behavior: refs to elements that are always rendered are read with `!` instead of an `if (!ref) return` (`FloodMap.tsx` layout effect, `MapCanvas.tsx` effects, `LinkDetails.tsx`), the debounce cleanup in `Search.tsx` clears the timer it set, and `Search.tsx`'s submit uses `Math.max(active, 0)`.
+
+The `.astro` render tests (`src/components/astro.test.ts`, node project) use `experimental_AstroContainer` with `loadRenderers([getContainerRenderer()])` from `astro:container` and `@astrojs/react/container-renderer`; the React renderer is only needed for `index.astro`'s `client:only` island. They parse the HTML with happy-dom's `DOMParser`.
+
 ## 3. Unit test plan, by module
 
 Ordered from cheapest to most work. The test files sit next to the source as `*.test.ts(x)`.
@@ -75,7 +83,7 @@ The fake map goes in `test/fakes/maplibre.ts` and is reused in phase 3.
 | --- | --- |
 | `ui/ScenarioControls`, `ui/ScenarioStepper` | Slider and stepper limits (no step below 0 or above 500), storm buttons and the native picker, `onChange` payloads, the unit labels, the compare `tag`. Because the two must change together, run **one shared test table against both**. |
 | `ui/LayerControls`, `BasemapControls` | Each toggle and the opacity slider update the store; switching basemaps. |
-| `ui/Search` | Mock `fetch`: debouncing, the Nominatim URL and params, choosing a result sets `probe` and the view, an aborted request when typing again, the error state and the empty state. |
+| `ui/Search` | Mock `fetch`: debouncing, the Photon URL and params, choosing a result sets `probe` and the view, an aborted request when typing again, the error state and the empty state. |
 | `ui/ProbeCard` | Rendering the 32-cell grid with `true`/`false`/`null`, `onPick` and `onClose`, ft and m. |
 | `ui/LinkDetails` | Open and closed, the coordinates shown, the decoded `s` bits, the HexHash link. |
 | `map/MapCanvas` | The worker URL set with `setWorkerUrl`, `onReady` and `onClickPoint`, that only the `primary` map writes the view to the store, `syncHazardLayers` called again on `style.load`, cleanup on unmount. |

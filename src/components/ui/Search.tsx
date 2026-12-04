@@ -119,10 +119,9 @@ export function Search({
     }
     const query = q.trim();
     if (query.length < MIN_CHARS) return; // onChange already cleared the list
-    timer.current = setTimeout(() => void run(query), DEBOUNCE_MS);
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
+    const id = setTimeout(() => void run(query), DEBOUNCE_MS);
+    timer.current = id;
+    return () => clearTimeout(id);
   }, [q]);
 
   function onChange(value: string) {
@@ -155,7 +154,7 @@ export function Search({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (open && results?.length) {
-      pick(results[active >= 0 ? active : 0]);
+      pick(results[Math.max(active, 0)]);
       return;
     }
     const query = q.trim();

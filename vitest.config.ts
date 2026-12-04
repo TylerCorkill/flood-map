@@ -37,8 +37,8 @@ export default getViteConfig({
         "src/lib/hexhash.ts",
       ],
       reporter: ["text", "html", "json-summary", "lcov"],
-      // Raised as tests land; never lowered. See docs/testing-plan.md.
-      thresholds: { lines: 0, branches: 0, functions: 0, statements: 0 },
+      // 100% of unit coverage, with no `v8 ignore`. Never lowered. See docs/testing-plan.md.
+      thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 },
     },
   },
 });
