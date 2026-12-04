@@ -9,3 +9,26 @@ updates:
       timezone: "America/Los_Angeles"
     labels:
       - "dependabot"
+    groups:
+      # One PR for all minor and patch updates; each major update gets its own PR.
+      npm-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    # "/" covers .github/workflows/; composite actions in .github/actions/ must be listed too.
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "03:00"
+      timezone: "America/Los_Angeles"
+    labels:
+      - "dependabot"
+    groups:
+      github-actions:
+        patterns:
+          - "*"

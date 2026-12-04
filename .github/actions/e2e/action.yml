@@ -1,0 +1,71 @@
+name: e2e
+description: >
+  Install dependencies and one Playwright browser (cached), run the e2e tests for one project,
+  and upload the report and traces if they fail. Used by ci.yml and nightly.yml; run
+  actions/checkout first.
+
+inputs:
+  project:
+    description: Playwright project (desktop-chromium, desktop-firefox, mobile-webkit or mobile-chromium).
+    required: true
+  live:
+    description: '"true" runs only the `@live` tests, against the real outside services, instead of the offline suite.'
+    default: "false"
+  artifact-name:
+    description: Name of the report artifact uploaded on failure (default playwright-report-<project>).
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with: { node-version-file: .nvmrc, cache: npm }
+    - run: npm ci
+      shell: bash
+    - name: Playwright version
+      id: pw
+      shell: bash
+      run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+    - name: Browser
+      id: browser
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+      run: |
+        case "$PROJECT" in
+          *chromium) echo "name=chromium" >> "$GITHUB_OUTPUT" ;;
+          *firefox) echo "name=firefox" >> "$GITHUB_OUTPUT" ;;
+          *webkit) echo "name=webkit" >> "$GITHUB_OUTPUT" ;;
+          *) echo "::error::Unknown Playwright project: $PROJECT"; exit 1 ;;
+        esac
+    - uses: actions/cache@v4
+      id: pw-cache
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ steps.browser.outputs.name }}
+    - name: Install browser
+      shell: bash
+      env:
+        BROWSER: ${{ steps.browser.outputs.name }}
+        CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
+      run: |
+        if [ "$CACHE_HIT" = "true" ]; then
+          npx playwright install-deps "$BROWSER"
+        else
+          npx playwright install --with-deps "$BROWSER"
+        fi
+    - name: Run e2e tests
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        # playwright.config.ts runs only the @live tests when E2E_LIVE=1, and leaves them out otherwise.
+        E2E_LIVE: ${{ inputs.live == 'true' && '1' || '' }}
+      run: npm run test:e2e -- --project="$PROJECT"
+    - uses: actions/upload-artifact@v4
+      if: failure()
+      with:
+        name: ${{ inputs.artifact-name || format('playwright-report-{0}', inputs.project) }}
+        path: |
+          playwright-report/
+          test-results/
+        retention-days: 14

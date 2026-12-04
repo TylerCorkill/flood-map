@@ -99,7 +99,7 @@ External services are made deterministic with `page.route`, which serves fixture
 - `nominatim.openstreetmap.org`: a saved JSON response.
 - Every other external request is **aborted and fails the test**, so a new dependency can't slip in unnoticed.
 
-A separate `@live` tag runs a few smoke tests against the real services in a nightly job only, never on PRs.
+A separate `@live` tag runs a few smoke tests against the real services in a nightly job only, never on PRs. They live in `e2e/live.spec.ts` and import from `@playwright/test`, not `e2e/fixtures.ts`, so nothing is mocked. `playwright.config.ts` leaves them out (`grepInvert: /@live/`) unless `E2E_LIVE=1`, which runs only them: `E2E_LIVE=1 npx playwright test --project=desktop-chromium`.
 
 ### WebGL
 
@@ -158,8 +158,8 @@ Notes:
 - `npm ci` runs `postinstall`, which copies the MapLibre worker, so the build works on CI.
 - Checking out 631 MB of tiles is slow but fine. Use `actions/checkout` with `fetch-depth: 1`. The e2e job builds again instead of downloading `dist/` with the tiles in it.
 - The data pipeline (`data:build`) does **not** run in CI: it needs the raw Point Blue downloads and GDAL. The `layerId`↔`public/tiles` test in phase 1 is what guards the tile names.
-- `.github/workflows/nightly.yml`: every e2e project plus the `@live` tests against the real services, on a schedule.
-- `.github/dependabot.yml`: weekly npm and GitHub Actions updates, grouped, so dependency changes go through the same CI.
+- `.github/workflows/nightly.yml` (11:00 UTC, and by hand with `workflow_dispatch`): every e2e project plus the `@live` tests against the real services. If a job fails, the `report` job opens an issue titled "Nightly e2e failed" (label `ci`) linking the run, or comments on the open one. `ci.yml` and `nightly.yml` share the e2e steps through the composite action `.github/actions/e2e`.
+- `.github/dependabot.yml`: npm updates nightly (3am Pacific) and GitHub Actions updates weekly, grouped (npm minor and patch in one PR, each major on its own), so dependency changes go through the same CI.
 - After the first green run, mark `lint`, `typecheck`, `unit`, `build` and `e2e` as required checks in the branch protection rules for `main`. This has to be done in the GitHub settings.
 
 ## 6. Order of work (one PR each)
