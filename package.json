@@ -23,7 +23,7 @@
     "pbf": "^5.1.2",
     "pmtiles": "^4.5.0",
     "react": "19.3.0",
-    "react-dom": "19.3.0",
+    "react-dom": "19.3.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
