@@ -20,7 +20,7 @@
     "astro": "^7.4.13",
     "maplibre-contour": "^0.2.0",
     "maplibre-gl": "^6.19.0",
-    "pbf": "^5.1.2",
+    "pbf": "^5.2.1",
     "pmtiles": "^4.5.0",
     "react": "19.3.0",
     "react-dom": "19.3.1",
