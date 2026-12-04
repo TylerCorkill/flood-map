@@ -2,7 +2,7 @@
 
 Goal: 100% line coverage of the app's code, a Playwright end-to-end suite that tests the built site in real browsers, and GitHub Actions running all of it on every PR.
 
-Current state (2026-12-03): there are no tests, no test runner and no CI. The only checks are `npm run lint`, `npm run typecheck` and `npm run build`, which are run by hand. There are about 3,400 lines in `src/` and `scripts/`.
+Status (2026-12-04): done. Every step below has landed: unit and component tests at 100% lines, branches, functions and statements, the Playwright suite, CI on every PR, a nightly run and Dependabot. The rest of this file is the plan as written, updated where the work turned out differently.
 
 ## 1. Tooling
 
@@ -104,7 +104,7 @@ The build copies `public/tiles` (631 MB) into `dist/`, so the e2e tests use the 
 External services are made deterministic with `page.route`, which serves fixtures from `e2e/fixtures/`:
 
 - `tiles.openfreemap.org` (styles and glyphs), `services.arcgisonline.com` (satellite) and the Terrarium DEM on S3: small fixture styles and tiles.
-- `nominatim.openstreetmap.org`: a saved JSON response.
+- `photon.komoot.io` (address search): a saved JSON response.
 - Every other external request is **aborted and fails the test**, so a new dependency can't slip in unnoticed.
 
 A separate `@live` tag runs a few smoke tests against the real services in a nightly job only, never on PRs. They live in `e2e/live.spec.ts` and import from `@playwright/test`, not `e2e/fixtures.ts`, so nothing is mocked. `playwright.config.ts` leaves them out (`grepInvert: /@live/`) unless `E2E_LIVE=1`, which runs only them: `E2E_LIVE=1 npx playwright test --project=desktop-chromium`.
@@ -120,7 +120,7 @@ MapLibre needs WebGL. Headless Chromium uses SwiftShader; add `launchOptions.arg
 - `mobile-webkit` (iPhone 15), which covers the bottom sheet and `ScenarioStepper`
 - `mobile-chromium` (Pixel 7)
 
-PRs run all four. If that is too slow, PRs run `desktop-chromium` and `mobile-webkit`, and the nightly job runs all four.
+PRs run `desktop-chromium` and `mobile-webkit`; the nightly job runs all four.
 
 ### Scenarios
 
@@ -168,16 +168,16 @@ Notes:
 - The data pipeline (`data:build`) does **not** run in CI: it needs the raw Point Blue downloads and GDAL. The `layerId`↔`public/tiles` test in phase 1 is what guards the tile names.
 - `.github/workflows/nightly.yml` (11:00 UTC, and by hand with `workflow_dispatch`): every e2e project plus the `@live` tests against the real services. If a job fails, the `report` job opens an issue titled "Nightly e2e failed" (label `ci`) linking the run, or comments on the open one. `ci.yml` and `nightly.yml` share the e2e steps through the composite action `.github/actions/e2e`.
 - `.github/dependabot.yml`: npm updates nightly (3am Pacific) and GitHub Actions updates weekly, grouped (npm minor and patch in one PR, each major on its own), so dependency changes go through the same CI.
-- After the first green run, mark `lint`, `typecheck`, `unit`, `build` and `e2e` as required checks in the branch protection rules for `main`. This has to be done in the GitHub settings.
+- After the first green run, mark `lint`, `typecheck`, `unit`, `build` and `e2e` as required checks in the branch protection rules for `main`. Done through the GitHub API; the e2e checks are `e2e (desktop-chromium)` and `e2e (mobile-webkit)`.
 
-## 6. Order of work (one PR each)
+## 6. Order of work (all done, in one combined PR, #25)
 
 1. **Tooling and CI skeleton**: Vitest, the coverage config with low thresholds, Playwright with one smoke test, `ci.yml` with every job, `.nvmrc`. CI is green from the start.
 2. **Phase 1 unit tests** (`lib/`, `scripts/`). Raise the thresholds.
 3. **Phase 2 unit tests** (store, layers, topo, the fake map).
-4. **Phase 3 component tests**. Set `lines: 100`.
+4. **Phase 3 component tests**. Set every threshold to 100.
 5. **The full e2e suite**, the fixtures and network isolation, the accessibility checks.
-6. **Nightly workflow, Dependabot, branch protection.**
+6. **Nightly workflow, Dependabot, branch protection (set through the GitHub API after the first green run).**
 7. **Docs**: add the test commands to `CLAUDE.md` and the README (and remove "The project has no test suite"), and record any `v8 ignore` exceptions in this file.
 
 ## 7. Decisions (were open questions)
