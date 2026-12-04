@@ -94,35 +94,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 1 }
-      - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - name: Playwright version
-        id: pw
-        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
-        id: pw-cache
+      # Node, npm ci, the cached Playwright browser, the tests, and the report on failure.
+      # The @live tests are left out (playwright.config.ts runs them only with E2E_LIVE=1).
+      - uses: ./.github/actions/e2e
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.project }}
-      - name: Install browser
-        run: |
-          case "${{ matrix.project }}" in
-            *chromium) browser=chromium ;;
-            *firefox) browser=firefox ;;
-            *webkit) browser=webkit ;;
-          esac
-          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
-            npx playwright install-deps "$browser"
-          else
-            npx playwright install --with-deps "$browser"
-          fi
-      - run: npm run test:e2e -- --project=${{ matrix.project }}
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-report-${{ matrix.project }}
-          path: |
-            playwright-report/
-            test-results/
-          retention-days: 14
+          project: ${{ matrix.project }}

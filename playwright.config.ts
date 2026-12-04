@@ -3,6 +3,9 @@ import { defineConfig, devices } from "@playwright/test";
 // E2E_PORT lets parallel checkouts (git worktrees) each run their own preview server.
 const PORT = Number(process.env.E2E_PORT ?? 4322);
 const CI = !!process.env.CI;
+// `@live` tests talk to the real outside services. They run only when E2E_LIVE=1 (the nightly
+// workflow); every other run, PRs included, leaves them out.
+const LIVE = process.env.E2E_LIVE === "1";
 // MapLibre needs WebGL. With no GPU (CI runners), headless Chromium needs SwiftShader. On macOS,
 // Chromium's new headless mode (channel "chromium") uses the GPU instead; SwiftShader there
 // takes 10-15 s to start each map.
@@ -15,6 +18,7 @@ export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   forbidOnly: CI,
+  ...(LIVE ? { grep: /@live/ } : { grepInvert: /@live/ }),
   retries: CI ? 1 : 0,
   workers: CI ? 2 : undefined,
   // Software WebGL (SwiftShader) on CI renders slowly; give map-heavy tests room.
