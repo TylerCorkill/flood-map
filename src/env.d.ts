@@ -6,3 +6,8 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+interface HTMLElement {
+  /** Test hook: MapCanvas puts its MapLibre map on its container element (read by e2e/). */
+  __map?: import("maplibre-gl").Map;
+}

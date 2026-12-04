@@ -102,7 +102,7 @@ const REFS = [
         <ul class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-sm tabular-nums text-muted">
           {SLR_STEPS.map((s) => (
             <li>
-              {cmToFt(s)} ft <span class="opacity-60">({s / 100} m)</span>
+              {cmToFt(s)} ft <span>({s / 100} m)</span>
             </li>
           ))}
         </ul>
@@ -187,7 +187,7 @@ const REFS = [
     </ol>
     <p class="mt-4 text-sm text-muted">
       More at{" "}
-      <a class="text-accent hover:underline" href="https://www.usgs.gov/cosmos">
+      <a class="text-accent underline underline-offset-2" href="https://www.usgs.gov/cosmos">
         usgs.gov/cosmos
       </a>
       .
