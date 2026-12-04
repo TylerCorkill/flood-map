@@ -32,6 +32,7 @@ New `package.json` scripts:
 
 - `src/env.d.ts`: types only, with no runtime lines.
 - `src/styles/global.css`: CSS is not executable code. The e2e visual checks cover it.
+- `src/lib/hexhash.ts`: a verbatim copy of `TylerCorkill/hexhash`, so it can't carry `v8 ignore` comments. `hexhash.test.ts` still runs and reaches 99.35% lines and 96.42% branches; what's left is defensive throws and branches that the fixed icosahedron data never takes (the digit-set size check, the face-reorder branch, the zero-vector, chart-gap and edge-vector throws, and the multi-ring outline sort).
 - `src/lib/links.ts` stays included. It is one constant, and any test that imports it covers it.
 
 `.astro` files: v8 does not report reliable line coverage for compiled Astro components, so they are tested with Container API render tests (unit) and Playwright (e2e), but they are not part of the 100% number. The plan should say this openly instead of claiming coverage that is not measured.

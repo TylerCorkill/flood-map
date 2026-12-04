@@ -28,7 +28,14 @@ export default getViteConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}", "scripts/**/*.mjs"],
-      exclude: ["src/env.d.ts", "**/*.test.{ts,tsx,mjs}"],
+      exclude: [
+        "src/env.d.ts",
+        "**/*.test.{ts,tsx,mjs}",
+        // A verbatim copy of TylerCorkill/hexhash: its tests run here, but its last
+        // uncovered lines are defensive throws on fixed data that can't be reached
+        // without editing the file. See docs/testing-plan.md.
+        "src/lib/hexhash.ts",
+      ],
       reporter: ["text", "html", "json-summary", "lcov"],
       // Raised as tests land; never lowered. See docs/testing-plan.md.
       thresholds: { lines: 0, branches: 0, functions: 0, statements: 0 },
