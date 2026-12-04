@@ -57,8 +57,8 @@ export default function MapCanvas({ slr, storm, primary, onReady, onClickPoint, 
 
   // Create the map once.
   useEffect(() => {
-    const el = container.current;
-    if (!el) return;
+    // The container div is always rendered, so React has set the ref before effects run.
+    const el = container.current!;
     ensureProtocol();
     const { view, basemap: bm, theme: th, units: u } = useMapStore.getState();
     const map = new maplibregl.Map({
@@ -114,8 +114,8 @@ export default function MapCanvas({ slr, storm, primary, onReady, onClickPoint, 
   const styleKey = basemapKey(basemap, theme);
   const lastStyleKey = useRef(styleKey);
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
+    // Set by the create effect above, which runs first (effects run in order).
+    const map = mapRef.current!;
     if (lastStyleKey.current === styleKey) return;
     lastStyleKey.current = styleKey;
     map.setStyle(basemapStyle(basemap, theme), {
@@ -128,15 +128,13 @@ export default function MapCanvas({ slr, storm, primary, onReady, onClickPoint, 
 
   // Topo contours follow the ft/m setting; no-op on other basemaps.
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
+    const map = mapRef.current!;
     whenLoaded(map, () => setContourUnits(map, useMapStore.getState().units));
   }, [units]);
 
   // Scenario / layer / opacity changes.
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
+    const map = mapRef.current!;
     whenLoaded(map, () => syncHazardLayers(map, settingsRef.current));
   }, [slr, storm, layers, opacity]);
 

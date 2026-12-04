@@ -101,8 +101,8 @@ export function LinkDetails({ state, open, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
+    // The <dialog> is always rendered, so the ref is set before effects run.
+    const d = ref.current!;
     if (open && !d.open) d.showModal();
     else if (!open && d.open) d.close();
   }, [open]);

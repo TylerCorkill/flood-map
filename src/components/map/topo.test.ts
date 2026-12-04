@@ -168,6 +168,12 @@ describe("setContourUnits", () => {
     ]);
     expect(map.callsOf("addSource")).toEqual([]);
     expect(map.callsOf("setStyle")).toEqual([]);
+    // The old-unit tiles are reloaded once the map settles, not straight away.
+    expect(map.refreshTiles).not.toHaveBeenCalled();
+    map.fire("idle");
+    expect(map.refreshTiles).toHaveBeenCalledExactlyOnceWith(m.CONTOUR_SOURCE);
+    map.fire("idle");
+    expect(map.refreshTiles).toHaveBeenCalledTimes(1);
 
     m.setContourUnits(map.asMap(), "m");
     expect(source.setTiles).toHaveBeenLastCalledWith(["dem-contour://{z}/{x}/{y}?m=1"]);
