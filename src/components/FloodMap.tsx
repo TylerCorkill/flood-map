@@ -13,7 +13,8 @@ import { LinkDetails } from "@/components/ui/LinkDetails";
 import { useMapStore, type Point } from "@/state/store";
 import { slrLabel, stormInfo } from "@/lib/scenarios";
 
-const COMPARE_ACCENT = "#9333ea";
+// Purple; lighter in the dark theme so scenario B's values keep enough contrast (global.css).
+const COMPARE_ACCENT = "var(--compare)";
 
 /**
  * Mobile bottom-sheet snap points. `collapsed` shows the title row down to the

@@ -175,5 +175,9 @@ export function setContourUnits(map: MLMap, units: Units) {
   const src = map.getSource<VectorTileSource>(CONTOUR_SOURCE);
   if (!src) return;
   src.setTiles(contourTiles(units));
+  // setTiles alone leaves the tiles on screen with elevations in the old units (labels read
+  // "240 ft" for 240 m). Reload them once the map settles: refreshing while setTiles' own
+  // reload is in flight makes MapLibre's worker log "Should not be trying to reload a tile…".
+  map.once("idle", () => map.refreshTiles(CONTOUR_SOURCE));
   if (map.getLayer(CONTOUR_LABELS)) map.setLayoutProperty(CONTOUR_LABELS, "text-field", labelText(units));
 }
