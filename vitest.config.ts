@@ -1,0 +1,37 @@
+/// <reference types="vitest/config" />
+import { getViteConfig } from "astro/config";
+
+// Built from Astro's own Vite config, so `import.meta.env`, the `@/` alias and
+// the Vite plugins behave as they do in the app.
+export default getViteConfig({
+  test: {
+    // Pure logic runs in node; React component tests (*.test.tsx) run in happy-dom.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "node",
+          environment: "node",
+          include: ["src/**/*.test.ts", "scripts/**/*.test.{ts,mjs}", "test/**/*.test.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "dom",
+          environment: "happy-dom",
+          include: ["src/**/*.test.tsx"],
+          setupFiles: ["test/setup-dom.ts"],
+        },
+      },
+    ],
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}", "scripts/**/*.mjs"],
+      exclude: ["src/env.d.ts", "**/*.test.{ts,tsx,mjs}"],
+      reporter: ["text", "html", "json-summary", "lcov"],
+      // Raised as tests land; never lowered. See docs/testing-plan.md.
+      thresholds: { lines: 0, branches: 0, functions: 0, statements: 0 },
+    },
+  },
+});
