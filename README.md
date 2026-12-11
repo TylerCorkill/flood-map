@@ -1,5 +1,7 @@
 # California Coastal Flood Risk Map
 
+[![CI](https://github.com/TylerCorkill/flood-map/actions/workflows/ci.yml/badge.svg)](https://github.com/TylerCorkill/flood-map/actions/workflows/ci.yml)
+
 An interactive coastal flood risk map for California. It is built on the **statewide (merged counties) USGS CoSMoS flood projections** from [Point Blue's download page](https://data.pointblue.org/apps/ocof2_flood_map/download_data#!?z=6&lat=37.2695121765137&lon=-119.3063926696775&grp=23&asc=1&abl=42&slr=0&sto=0&hol&nou=false&csl=0&cst=0&cho&cno=false&opc=). The site's **Data** links go to the same page.
 
 - **32 scenarios**: sea level rise of 0, 0.8, 1.6, 2.5, 3.3, 4.9, 6.6 and 16.4 ft, each with no storm, an annual storm, a 20-year storm or a 100-year storm.
@@ -19,6 +21,23 @@ npm run dev    # astro dev, runs in the background (astro dev stop / logs)
 npm run build  # static site → dist/
 npm run preview
 ```
+
+## Testing
+
+```bash
+npm test                 # unit and component tests (Vitest)
+npm run test:coverage    # with coverage; fails below 100% lines, branches, functions or statements
+npx playwright install --with-deps   # once: the browsers for the end-to-end tests
+npm run test:e2e         # Playwright: builds the site, serves it with astro preview, runs every project
+npx playwright test --project=desktop-chromium   # one project: desktop-chromium, desktop-firefox, mobile-webkit, mobile-chromium
+npm run test:e2e:ui      # Playwright's UI mode
+```
+
+The end-to-end tests run offline: outside map styles, imagery, elevation tiles and search results are served from `e2e/fixtures/`, and any other outside request fails the test. Tests tagged `@live` use the real services instead; run them with `E2E_LIVE=1 npx playwright test --project=desktop-chromium`. If port 4322 is busy, set `E2E_PORT`.
+
+CI (GitHub Actions) runs lint, typecheck, the unit tests with coverage, the build, and the end-to-end tests on desktop Chromium and mobile WebKit for every pull request. A nightly run covers all four browser projects and the `@live` tests. [docs/testing-plan.md](docs/testing-plan.md) explains what is tested and why.
+
+## Data
 
 The 128 tile files are committed in `public/tiles`. To rebuild them, install the pipeline tools (`brew install gdal tippecanoe pmtiles`), download the 16 statewide `CA_*.zip` packages from Point Blue's download page into `data/raw`, and run `npm run data:build`, which turns the 128 shapefiles into `public/tiles/*.pmtiles`.
 

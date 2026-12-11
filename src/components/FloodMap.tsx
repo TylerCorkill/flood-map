@@ -13,7 +13,8 @@ import { LinkDetails } from "@/components/ui/LinkDetails";
 import { useMapStore, type Point } from "@/state/store";
 import { slrLabel, stormInfo } from "@/lib/scenarios";
 
-const COMPARE_ACCENT = "#9333ea";
+// Purple; lighter in the dark theme so scenario B's values keep enough contrast (global.css).
+const COMPARE_ACCENT = "var(--compare)";
 
 /**
  * Mobile bottom-sheet snap points. `collapsed` shows the title row down to the
@@ -107,13 +108,13 @@ export default function FloodMap() {
   // height). On mobile those controls are hidden (the one-line ScenarioStepper below the
   // divider replaces them), so measure to the map settings instead. Re-measured on any resize.
   useLayoutEffect(() => {
-    const header = headerRef.current;
-    const top = headerTopRef.current;
-    const body = bodyRef.current;
-    const scenario = scenarioRef.current;
-    const basemap = basemapRef.current;
-    const aside = asideRef.current;
-    if (!header || !top || !body || !scenario || !basemap || !aside) return;
+    // These elements are always rendered, so React has set every ref before layout effects run.
+    const header = headerRef.current!;
+    const top = headerTopRef.current!;
+    const body = bodyRef.current!;
+    const scenario = scenarioRef.current!;
+    const basemap = basemapRef.current!;
+    const aside = asideRef.current!;
     const measure = () => {
       const asideTop = aside.getBoundingClientRect().top;
       setHeaderHeight(Math.round(top.getBoundingClientRect().bottom - asideTop + DIVIDER_PX));
