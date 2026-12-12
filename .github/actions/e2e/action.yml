@@ -18,7 +18,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       with: { node-version-file: .nvmrc, cache: npm }
     - run: npm ci
       shell: bash
@@ -38,7 +38,7 @@ runs:
           *webkit) echo "name=webkit" >> "$GITHUB_OUTPUT" ;;
           *) echo "::error::Unknown Playwright project: $PROJECT"; exit 1 ;;
         esac
-    - uses: actions/cache@v4
+    - uses: actions/cache@v6
       id: pw-cache
       with:
         path: ~/.cache/ms-playwright
@@ -61,7 +61,7 @@ runs:
         # playwright.config.ts runs only the @live tests when E2E_LIVE=1, and leaves them out otherwise.
         E2E_LIVE: ${{ inputs.live == 'true' && '1' || '' }}
       run: npm run test:e2e -- --project="$PROJECT"
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: failure()
       with:
         name: ${{ inputs.artifact-name || format('playwright-report-{0}', inputs.project) }}
