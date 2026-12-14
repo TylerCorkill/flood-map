@@ -18,13 +18,13 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
-    "@astrojs/react": "^7.1.9",
+    "@astrojs/react": "^7.1.10",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@mapbox/vector-tile": "^3.0.0",
-    "astro": "^7.4.14",
+    "astro": "^7.5.0",
     "maplibre-contour": "^0.2.0",
-    "maplibre-gl": "^6.21.0",
+    "maplibre-gl": "^6.22.0",
     "pbf": "^5.2.1",
     "pmtiles": "^4.5.0",
     "react": "19.3.1",
