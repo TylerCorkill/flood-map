@@ -1,0 +1,42 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-122.3933, 37.7955] },
+      "properties": {
+        "name": "Ferry Building",
+        "housenumber": "1",
+        "street": "Ferry Building",
+        "city": "San Francisco",
+        "county": "San Francisco",
+        "state": "California",
+        "postcode": "94111",
+        "countrycode": "US"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-119.9772, 38.9399] },
+      "properties": {
+        "name": "Ferry Building Annex",
+        "city": "Stateline",
+        "county": "Douglas County",
+        "state": "Nevada",
+        "countrycode": "US"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-122.2711, 37.8044] },
+      "properties": {
+        "name": "Oakland Ferry Terminal",
+        "city": "Oakland",
+        "county": "Alameda County",
+        "state": "California",
+        "postcode": "94607",
+        "countrycode": "US"
+      }
+    }
+  ]
+}

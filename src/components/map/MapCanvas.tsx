@@ -17,6 +17,16 @@ function ensureProtocol() {
   protocolAdded = true;
 }
 
+/**
+ * Run `fn` now if the style is loaded, else once the map settles. isStyleLoaded() is also
+ * false while any source is still loading, so a change made then (a quick second slider
+ * step, say) would otherwise be dropped and the map would keep showing the old scenario.
+ */
+function whenLoaded(map: MLMap, fn: () => void) {
+  if (map.isStyleLoaded()) fn();
+  else map.once("idle", fn);
+}
+
 type Props = {
   slr: number;
   storm: number;
@@ -47,11 +57,12 @@ export default function MapCanvas({ slr, storm, primary, onReady, onClickPoint, 
 
   // Create the map once.
   useEffect(() => {
-    if (!container.current) return;
+    // The container div is always rendered, so React has set the ref before effects run.
+    const el = container.current!;
     ensureProtocol();
     const { view, basemap: bm, theme: th, units: u } = useMapStore.getState();
     const map = new maplibregl.Map({
-      container: container.current,
+      container: el,
       style: basemapStyle(bm, th),
       transformStyle: basemapTransform(bm, th, u),
       center: [view.lon, view.lat],
@@ -83,6 +94,13 @@ export default function MapCanvas({ slr, storm, primary, onReady, onClickPoint, 
         useMapStore.getState().set({ view: { lon: c.lng, lat: c.lat, zoom: map.getZoom() } });
       });
     }
+    // Test hook for the e2e suite: the map hangs off its container, and `data-idle` counts
+    // the times it settled, so tests wait on it instead of on timers.
+    el.__map = map;
+    let idle = 0;
+    map.on("idle", () => {
+      el.dataset.idle = String(++idle);
+    });
     mapRef.current = map;
     onReady?.(map);
     return () => {
@@ -96,8 +114,8 @@ export default function MapCanvas({ slr, storm, primary, onReady, onClickPoint, 
   const styleKey = basemapKey(basemap, theme);
   const lastStyleKey = useRef(styleKey);
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
+    // Set by the create effect above, which runs first (effects run in order).
+    const map = mapRef.current!;
     if (lastStyleKey.current === styleKey) return;
     lastStyleKey.current = styleKey;
     map.setStyle(basemapStyle(basemap, theme), {
@@ -110,16 +128,14 @@ export default function MapCanvas({ slr, storm, primary, onReady, onClickPoint, 
 
   // Topo contours follow the ft/m setting; no-op on other basemaps.
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
-    setContourUnits(map, units);
+    const map = mapRef.current!;
+    whenLoaded(map, () => setContourUnits(map, useMapStore.getState().units));
   }, [units]);
 
   // Scenario / layer / opacity changes.
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
-    syncHazardLayers(map, { slr, storm, layers, opacity });
+    const map = mapRef.current!;
+    whenLoaded(map, () => syncHazardLayers(map, settingsRef.current));
   }, [slr, storm, layers, opacity]);
 
   return (

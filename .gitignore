@@ -52,3 +52,6 @@ yarn-error.log*
 # /public/tiles/
 # /public/metadata/
 # /public/vendor/
+/playwright-report/
+/test-results/
+/blob-report/

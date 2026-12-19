@@ -15,6 +15,7 @@
   --low: #f59e0b;
   --unc: #a78bfa;
   --guide: #0e9f6e;
+  --compare: #9333ea; /* scenario B in compare mode */
   --overlay: rgb(255 255 255 / 0.85);
   --icon-filter: none;
   color-scheme: light;
@@ -34,6 +35,7 @@
   --accent: #4c9bff;
   --accent-ink: #04111f;
   --guide: #34d399;
+  --compare: #c084fc;
   --overlay: rgb(17 26 36 / 0.85);
   --icon-filter: invert(1);
   color-scheme: dark;
@@ -49,6 +51,7 @@
     --accent: #4c9bff;
     --accent-ink: #04111f;
     --guide: #34d399;
+    --compare: #c084fc;
     --overlay: rgb(17 26 36 / 0.85);
     --icon-filter: invert(1);
     color-scheme: dark;
@@ -141,12 +144,14 @@ body {
 .prose-content li + li {
   margin-top: 0.35rem;
 }
+/* Underlined, not only colored: the accent is too close to the muted text to tell links apart. */
 .prose-content a {
   color: var(--accent);
+  text-decoration: underline;
   text-underline-offset: 2px;
 }
 .prose-content a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 .prose-content strong {
   color: var(--ink);

@@ -1,0 +1,39 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      # Every night at 3am Pacific (follows PST/PDT).
+      interval: "cron"
+      cronjob: "0 3 * * *"
+      timezone: "America/Los_Angeles"
+    labels:
+      - "dependabot"
+    ignore:
+      # @astrojs/check and typescript-eslint only accept TypeScript 5 and 6, so
+      # TypeScript 7 makes `npm ci` fail. Remove this once both support it.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+    groups:
+      # One PR for all minor and patch updates; each major update gets its own PR.
+      npm-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    # "/" covers .github/workflows/; composite actions in .github/actions/ must be listed too.
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "03:00"
+      timezone: "America/Los_Angeles"
+    labels:
+      - "dependabot"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
