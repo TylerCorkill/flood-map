@@ -72,3 +72,7 @@ Links without a valid `s` are read the old way, one parameter per setting (`z`, 
 ## Credits
 
 Flood projections come from the USGS Coastal Storm Modeling System (CoSMoS) and are distributed by Point Blue Conservation Science and USGS. Basemaps are from OpenFreeMap / OpenStreetMap and Esri; topographic hillshade and contours are derived from Mapzen Terrain Tiles (AWS Open Data). This is an independent, unofficial map.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The flood tiles in `public/tiles` are derived from USGS CoSMoS data and are not covered by that license.
