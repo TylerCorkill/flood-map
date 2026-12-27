@@ -19,18 +19,18 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
-    "@astrojs/react": "^7.1.10",
+    "@astrojs/react": "^7.1.11",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@mapbox/vector-tile": "^3.0.0",
-    "astro": "^7.5.2",
+    "astro": "^7.5.3",
     "maplibre-contour": "^0.2.0",
-    "maplibre-gl": "^6.23.0",
+    "maplibre-gl": "^6.23.1",
     "pbf": "^5.2.1",
     "pmtiles": "^4.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
@@ -49,11 +49,11 @@
     "eslint-plugin-astro": "^3.2.3",
     "eslint-plugin-react-hooks": "^7.1.1",
     "fast-check": "^5.0.1",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2"
   }
 }
