@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { ALPHABET } from "./hexhash";
 import { SLR_STEPS, STORMS } from "./scenarios";
 import { STATE_LENGTH, decodeState, encodeState, stateBits, type FieldBits, type StateFields } from "./statehash";
