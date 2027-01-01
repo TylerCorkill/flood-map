@@ -33,11 +33,11 @@ export default getViteConfig({
         "**/*.test.{ts,tsx,mjs}",
         // A verbatim copy of TylerCorkill/hexhash: its tests run here, but its last
         // uncovered lines are defensive throws on fixed data that can't be reached
-        // without editing the file. See docs/testing-plan.md.
+        // without editing the file. See docs/testing.md.
         "src/lib/hexhash.ts",
       ],
       reporter: ["text", "html", "json-summary", "lcov"],
-      // 100% of unit coverage, with no `v8 ignore`. Never lowered. See docs/testing-plan.md.
+      // 100% of unit coverage, with no `v8 ignore`. Never lowered. See docs/testing.md.
       thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 },
     },
   },

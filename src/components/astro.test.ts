@@ -1,6 +1,6 @@
 /**
  * Render tests for the .astro components with Astro's Container API. They don't count toward
- * coverage (see docs/testing-plan.md); the e2e suite covers the built pages.
+ * coverage (see docs/testing.md); the e2e suite covers the built pages.
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { Window } from "happy-dom";

@@ -1,8 +1,6 @@
-# Testing and CI plan
+# Testing and CI
 
-Goal: 100% line coverage of the app's code, a Playwright end-to-end suite that tests the built site in real browsers, and GitHub Actions running all of it on every PR.
-
-Status (2026-12-04): done. Every step below has landed: unit and component tests at 100% lines, branches, functions and statements, the Playwright suite, CI on every PR, a nightly run and Dependabot. The rest of this file is the plan as written, updated where the work turned out differently.
+How the app is tested: unit and component tests at 100% coverage of `src/` and `scripts/`, Playwright tests of the built site in real browsers, and GitHub Actions running both on every pull request.
 
 ## 1. Tooling
 
@@ -14,7 +12,7 @@ Status (2026-12-04): done. Every step below has landed: unit and component tests
 | `.astro` components | **Astro Container API** (`astro/container`) | Renders `SiteHeader`, `SiteFooter`, `Base`, `science.astro` and `index.astro` to HTML strings inside Vitest. |
 | End-to-end | **@playwright/test** | Runs against `astro build` and `astro preview`, the same static output that is deployed. |
 
-New `package.json` scripts:
+`package.json` scripts:
 
 ```jsonc
 "test":          "vitest run",
@@ -35,29 +33,29 @@ New `package.json` scripts:
 - `src/lib/hexhash.ts`: a verbatim copy of `TylerCorkill/hexhash`, so it can't carry `v8 ignore` comments. `hexhash.test.ts` still runs and reaches 99.35% lines and 96.42% branches; what's left is defensive throws and branches that the fixed icosahedron data never takes (the digit-set size check, the face-reorder branch, the zero-vector, chart-gap and edge-vector throws, and the multi-ring outline sort).
 - `src/lib/links.ts` stays included. It is one constant, and any test that imports it covers it.
 
-`.astro` files: v8 does not report reliable line coverage for compiled Astro components, so they are tested with Container API render tests (unit) and Playwright (e2e), but they are not part of the 100% number. The plan should say this openly instead of claiming coverage that is not measured.
+`.astro` files: v8 does not report reliable line coverage for compiled Astro components, so they are tested with Container API render tests (unit) and Playwright (e2e), but they are not part of the 100% number.
 
 Rules:
 
-- The thresholds are set to `lines: 100` once phase 3 lands. Until then they are raised as each phase merges, and they never go down.
+- The thresholds in `vitest.config.ts` are 100 for all four measures, and they never go down.
 - `/* v8 ignore */` is allowed only for code that cannot run in a test environment. Each one needs a comment that says why, and they are listed in this file. Coverage should come from tests, not from ignoring lines.
 - Coverage that comes only from e2e tests does not count toward the number. Unit coverage alone must reach 100%.
 
 ### v8 ignore exceptions
 
-None. Phase 3 reached 100% lines, branches, functions and statements without any `/* v8 ignore */`, and `vitest.config.ts` now enforces 100 for all four. Add each future exception here with its file, line and the reason the code cannot run in a test environment.
+None. Add each future exception here with its file, line and the reason the code cannot run in a test environment.
 
 A few unreachable guards were replaced instead of ignored, with no change in behavior: refs to elements that are always rendered are read with `!` instead of an `if (!ref) return` (`FloodMap.tsx` layout effect, `MapCanvas.tsx` effects, `LinkDetails.tsx`), the debounce cleanup in `Search.tsx` clears the timer it set, and `Search.tsx`'s submit uses `Math.max(active, 0)`.
 
 The `.astro` render tests (`src/components/astro.test.ts`, node project) use `experimental_AstroContainer` with `loadRenderers([getContainerRenderer()])` from `astro:container` and `@astrojs/react/container-renderer`; the React renderer is only needed for `index.astro`'s `client:only` island. They parse the HTML with happy-dom's `DOMParser`.
 
-## 3. Unit test plan, by module
+## 3. What the unit tests cover, by module
 
-Ordered from cheapest to most work. The test files sit next to the source as `*.test.ts(x)`.
+The test files sit next to the source as `*.test.ts(x)`.
 
-### Phase 1: pure logic (`src/lib`, `scripts`)
+### Pure logic (`src/lib`, `scripts`)
 
-| Module | What to test |
+| Module | What is tested |
 | --- | --- |
 | `lib/scenarios.ts` | `cmToFt` rounding, `slrLabel` in ft and m, `stormInfo` fallback for unknown values, `pad3`, `layerId` for all 128 product × scenario combinations, `inGuidance` at the edges of the range. **Plus a test that every `layerId` has a matching file in `public/tiles`** (128 files), which catches drift from `data/build.sh`. |
 | `lib/hexhash.ts` | Round trips with `encode`/`center` at every level, `isValid` with bad characters and lengths, `parent`/`ancestors`/`children`, `neighbors`/`disk`, pentagons and `rootInfo`, `boundary`, `areaKm2`/`cellCount`, and edge cases at the poles and the antimeridian. Because this file is copied verbatim from `TylerCorkill/hexhash`, put the tests in the upstream repo first and copy them here, so both stay in sync. |
@@ -65,21 +63,21 @@ Ordered from cheapest to most work. The test files sit next to the source as `*.
 | `lib/tiles.ts` | Point-in-polygon: inside, outside, on an edge, polygons with holes, multipolygons. `pointCovered` and `probeLocation`: mock `protocol`/`PMTiles.getZxy` to return small MVT buffers that a test helper encodes with `pbf`. Check `true`/`false`, a failed read giving `null`, and that `AbortSignal` cancels the requests. |
 | `scripts/copy-maplibre-worker.mjs` | Run it against a temporary directory and check the worker file is copied, plus the error path when the source file is missing. |
 
-### Phase 2: state and map logic
+### State and map logic
 
-| Module | What to test |
+| Module | What is tested |
 | --- | --- |
 | `state/store.ts` | `fromSearch`: a valid `s`+`h`+`p`; an invalid `s` falling back to `fromLegacy` (each legacy param: `z`, `slr`, `sto`, `lyr`, `cmp`, `csl`, `cst`, `bm`, `th`, `u`, `op`); old `lat`/`lon` links when there is no valid `h`; garbage input giving the defaults. `toSearch`: `p` only while a point is selected, and a `fromSearch(toSearch(x))` round trip. Store side effects: set `location` and reset modules (`vi.resetModules`) before importing; use fake timers for the debounced `replaceState`; check theme persistence in `localStorage` and the `prefers-color-scheme` listener (stub `matchMedia`). |
 | `components/map/layers.ts` | Use a **fake MapLibre `Map`** (a small class that records `addSource`, `addLayer`, `removeLayer`, `setPaintProperty`, `setLayoutProperty`, `getStyle`). Check that `syncHazardLayers` is idempotent (running it twice makes no extra calls), that a scenario change adds new `hz-` sources and removes stale ones, that toggles and opacity only change paint and visibility, and that layers go below `reference-labels` or the first label layer. Also `tileUrl` with relative and absolute `PUBLIC_TILES_URL`, `basemapStyle`, `basemapKey`, `basemapTransform` and `hazardFillLayerIds`. |
 | `components/map/topo.ts` | `addTopo` output for each theme and unit, `setContourUnits` on the fake map, and `ensureTopoProtocols` registering only once (mock `maplibre-contour`). |
 
-The fake map goes in `test/fakes/maplibre.ts` and is reused in phase 3.
+The fake map goes in `test/fakes/maplibre.ts` and is shared with the component tests.
 
-### Phase 3: React components
+### React components
 
 `maplibre-gl` is mocked with the same fake map, so components render in happy-dom without WebGL.
 
-| Component | What to test |
+| Component | What is tested |
 | --- | --- |
 | `ui/ScenarioControls`, `ui/ScenarioStepper` | Slider and stepper limits (no step below 0 or above 500), storm buttons and the native picker, `onChange` payloads, the unit labels, the compare `tag`. Because the two must change together, run **one shared test table against both**. |
 | `ui/LayerControls`, `BasemapControls` | Each toggle and the opacity slider update the store; switching basemaps. |
@@ -165,24 +163,14 @@ Notes:
 
 - `npm ci` runs `postinstall`, which copies the MapLibre worker, so the build works on CI.
 - Checking out 631 MB of tiles is slow but fine. Use `actions/checkout` with `fetch-depth: 1`. The e2e job builds again instead of downloading `dist/` with the tiles in it.
-- The data pipeline (`data:build`) does **not** run in CI: it needs the raw Point Blue downloads and GDAL. The `layerId`↔`public/tiles` test in phase 1 is what guards the tile names.
+- The data pipeline (`data:build`) does **not** run in CI: it needs the raw Point Blue downloads and GDAL. The `layerId`↔`public/tiles` test is what guards the tile names.
 - `.github/workflows/nightly.yml` (11:00 UTC, and by hand with `workflow_dispatch`): every e2e project plus the `@live` tests against the real services. If a job fails, the `report` job opens an issue titled "Nightly e2e failed" (label `ci`) linking the run, or comments on the open one. `ci.yml` and `nightly.yml` share the e2e steps through the composite action `.github/actions/e2e`.
 - `.github/dependabot.yml`: npm updates nightly (3am Pacific) and GitHub Actions updates weekly, grouped (npm minor and patch in one PR, each major on its own), so dependency changes go through the same CI.
 - After the first green run, mark `lint`, `typecheck`, `unit`, `build` and `e2e` as required checks in the branch protection rules for `main`. Done through the GitHub API; the e2e checks are `e2e (desktop-chromium)` and `e2e (mobile-webkit)`.
 
-## 6. Order of work (all done, in one combined PR, #25)
-
-1. **Tooling and CI skeleton**: Vitest, the coverage config with low thresholds, Playwright with one smoke test, `ci.yml` with every job, `.nvmrc`. CI is green from the start.
-2. **Phase 1 unit tests** (`lib/`, `scripts/`). Raise the thresholds.
-3. **Phase 2 unit tests** (store, layers, topo, the fake map).
-4. **Phase 3 component tests**. Set every threshold to 100.
-5. **The full e2e suite**, the fixtures and network isolation, the accessibility checks.
-6. **Nightly workflow, Dependabot, branch protection (set through the GitHub API after the first green run).**
-7. **Docs**: add the test commands to `CLAUDE.md` and the README (and remove "The project has no test suite"), and record any `v8 ignore` exceptions in this file.
-
-## 7. Decisions (were open questions)
+## 6. Decisions
 
 - `.astro` components do **not** count toward coverage. They are covered by Container API and e2e tests.
 - PRs run **two** browser projects (`desktop-chromium`, `mobile-webkit`); the nightly job runs all four.
-- The 100% target applies to **lines and branches** (and functions and statements). `/* v8 ignore */` is still allowed only for code that can't run in a test environment, listed below with reasons.
+- The 100% target applies to **lines and branches** (and functions and statements). `/* v8 ignore */` is still allowed only for code that can't run in a test environment, listed above with reasons.
 - No preview deploys: there is no host to add one for.
