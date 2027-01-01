@@ -35,7 +35,7 @@ npm run test:e2e:ui      # Playwright's UI mode
 
 The end-to-end tests run offline: outside map styles, imagery, elevation tiles and search results are served from `e2e/fixtures/`, and any other outside request fails the test. Tests tagged `@live` use the real services instead; run them with `E2E_LIVE=1 npx playwright test --project=desktop-chromium`. If port 4322 is busy, set `E2E_PORT`.
 
-CI (GitHub Actions) runs lint, typecheck, the unit tests with coverage, the build, and the end-to-end tests on desktop Chromium and mobile WebKit for every pull request. A nightly run covers all four browser projects and the `@live` tests. [docs/testing-plan.md](docs/testing-plan.md) explains what is tested and why.
+CI (GitHub Actions) runs lint, typecheck, the unit tests with coverage, the build, and the end-to-end tests on desktop Chromium and mobile WebKit for every pull request. A nightly run covers all four browser projects and the `@live` tests. [docs/testing.md](docs/testing.md) explains what is tested and why.
 
 ## Data
 
